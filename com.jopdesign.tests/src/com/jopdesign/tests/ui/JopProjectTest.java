@@ -3,6 +3,7 @@ package com.jopdesign.tests.ui;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -232,5 +233,22 @@ public class JopProjectTest {
 		build();
 		assertEquals("", problems());
 		assertTrue("another design is made", !before.equals(JopNature.platform(project())) && JopNature.platform(project()).toString().endsWith("stack512"));
+	}
+
+	/**
+	 * $JOP_BOARD is the lines of jop.toml for a board that holds its design, separated by
+	 * semicolons: preset = "xc7k325tDdr3"; switches = ["debug=PICO_UART0"]; port = "/dev/..."; ...
+	 */
+	@Test
+	public void i_runsAndDebugsOnTheBoard() throws Exception {
+		assumeTrue("no board: $JOP_BOARD", System.getenv("JOP_BOARD") != null);
+		String lines = System.getenv("JOP_BOARD").replaceAll(";\\s*", "\n") + "\nmain = \"src/Hello.java\"\n";
+		JopNature.toml(project()).setContents(new ByteArrayInputStream(lines.getBytes(StandardCharsets.UTF_8)), true, true, null);
+		build();
+		assertEquals("", problems());
+		ILaunch l = launch(JopLaunch.BOARD, ILaunchManager.RUN_MODE, "");
+		until("the program's end", 120, l::isTerminated);
+		until("its output in the console", 10, () -> output(l).contains(SAYS));
+		debugs(JopLaunch.BOARD);
 	}
 }
