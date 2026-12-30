@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
  */
 public class MicrocodeParser {
 
-	private static final Pattern CONST_PATTERN = Pattern.compile("^[ \\t]*(\\w+)[ \\t]*=[ \\t]*(-?(?:0[xX][0-9a-fA-F]+|\\d+))");
+	private static final Pattern CONST_PATTERN = Pattern.compile("^[ \\t]*(\\w+)[ \\t]*=[ \\t]*(-?(?:0[xX][0-9a-fA-F]+|\\d+))[ \\t]*$");
 	private static final Pattern VAR_PATTERN = Pattern.compile("^[ \\t]*(\\w+)[ \\t]+\\?[ \\t]*$");
 	private static final Pattern LABEL_PATTERN = Pattern.compile("^[ \\t]*(\\w+)[ \\t]*:[ \\t]*$");
 	private static final Pattern LABEL_INSTR_PATTERN = Pattern.compile("^[ \\t]*(\\w+)[ \\t]*:[ \\t]+(\\w+)(?:[ \\t]+(.+?))?[ \\t]*$");
@@ -35,30 +35,7 @@ public class MicrocodeParser {
 	/** Branch/pipeline conditions — stripped from instruction operands (not simulated). */
 	private static final Set<String> CONDITIONS = Set.of("nxt", "opd");
 
-	/** Known instruction mnemonics (the 65-instruction JOP ISA). */
-	private static final Set<String> MNEMONICS = Set.of(
-			// Pop instructions
-			"pop", "and", "or", "xor", "add", "sub",
-			"st0", "st1", "st2", "st3", "st", "stmi",
-			"stvp", "stjpc", "star", "stsp",
-			"ushr", "shl", "shr",
-			"stm",
-			"stmul", "stmwa", "stmra", "stmwd",
-			"stald", "stast", "stgf", "stpf", "stcp", "stbcrd", "stidx", "stps",
-			"stmrac", "stmraf", "stmwdf", "stpfr",
-			"bz", "bnz",
-			// Push instructions
-			"ldm", "ldi",
-			"ldmrd", "ldmul", "ldbcstart",
-			"ld0", "ld1", "ld2", "ld3", "ld", "ldmi",
-			"ldsp", "ldvp", "ldjpc",
-			"ld_opd_8u", "ld_opd_8s", "ld_opd_16u", "ld_opd_16s",
-			"dup",
-			// NOP instructions
-			"nop", "wait", "jbr",
-			"stgs", "cinval", "atmstart", "atmend",
-			"jmp"
-	);
+	private static final Set<String> MNEMONICS = MicrocodeInstructions.getInstructionNames();
 
 	/** Offset in scratchpad memory where constants are stored. */
 	public static final int CONSTANT_OFFSET = 32;

@@ -12,8 +12,8 @@ import org.eclipse.jface.text.contentassist.IContentAssistProcessor;
 import org.eclipse.jface.text.contentassist.IContextInformation;
 import org.eclipse.jface.text.contentassist.IContextInformationValidator;
 
-import com.jopdesign.microcode.syntax.MicrocodeInstructions;
-import com.jopdesign.microcode.syntax.MicrocodeInstructions.InstructionInfo;
+import com.jopdesign.core.sim.microcode.MicrocodeInstructions;
+import com.jopdesign.core.sim.microcode.MicrocodeInstructions.InstructionInfo;
 
 /**
  * Content assist processor for JOP microcode assembly.

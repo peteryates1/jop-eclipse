@@ -3,6 +3,7 @@ package com.jopdesign.ui.launch;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.ResourcesPlugin;
@@ -66,6 +67,13 @@ public class MicrocodeLaunchDelegate implements ILaunchConfigurationDelegate {
 		} catch (MicrocodeParseException e) {
 			throw new CoreException(new Status(IStatus.ERROR, JopUIPlugin.PLUGIN_ID,
 					"Parse error: " + e.getMessage(), e));
+		}
+
+		for (var statement : program.statements()) {
+			if (Set.of("stop", "sthw", "ldop").contains(statement.mnemonic())) {
+				throw new CoreException(new Status(IStatus.ERROR, JopUIPlugin.PLUGIN_ID,
+						"Line " + statement.sourceLine() + ": " + statement.mnemonic() + " is for a compute unit, and this simulator has none"));
+			}
 		}
 
 		// Create simulator

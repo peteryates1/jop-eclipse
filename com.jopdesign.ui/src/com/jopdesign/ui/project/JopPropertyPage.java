@@ -1,0 +1,87 @@
+package com.jopdesign.ui.project;
+
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.eclipse.core.resources.IFile;
+import org.eclipse.core.resources.IProject;
+import org.eclipse.core.runtime.Adapters;
+import org.eclipse.core.runtime.CoreException;
+import org.eclipse.jface.layout.GridDataFactory;
+import org.eclipse.jface.layout.GridLayoutFactory;
+import org.eclipse.swt.SWT;
+import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.Text;
+import org.eclipse.ui.dialogs.PropertyPage;
+
+import com.jopdesign.core.project.JopCommand;
+import com.jopdesign.core.project.JopNature;
+import com.jopdesign.core.project.JopToml;
+
+/** A project's jop.toml. Whether it is right is for the build to say, at the line. */
+public class JopPropertyPage extends PropertyPage {
+
+	private PresetTree presets;
+	private final Map<String, Text> fields = new LinkedHashMap<>();
+	private JopToml toml;
+
+	private IFile file() {
+		return JopNature.toml(Adapters.adapt(getElement(), IProject.class));
+	}
+
+	@Override
+	protected Control createContents(Composite parent) {
+		noDefaultAndApplyButton();
+		Composite c = new Composite(parent, SWT.NONE);
+		GridLayoutFactory.fillDefaults().numColumns(3).applyTo(c);
+		try {
+			toml = new JopToml(file().readString());
+		} catch (CoreException e) {
+			setErrorMessage(e.getStatus().getMessage());
+			return c;
+		}
+		presets = new PresetTree(c, () -> { });
+		setErrorMessage(presets.show(JopCommand.repository(), toml.get("preset")));
+		field(c, "switches", "Changed in it:", "for instance  cores=2  debug=PICO_UART0", String.join(" ", toml.list("switches")));
+		field(c, "main", "Program:", "src/Hello.java", toml.get("main"));
+		field(c, "port", "Board's console:", "/dev/ttyACM0", toml.get("port"));
+		field(c, "debug-port", "Debugger's own line:", "only if the design has one", toml.get("debug-port"));
+		return c;
+	}
+
+	private void field(Composite c, String key, String label, String hint, String value) {
+		new Label(c, SWT.NONE).setText(label);
+		Text t = new Text(c, SWT.BORDER);
+		t.setMessage(hint);
+		t.setText(value);
+		GridDataFactory.fillDefaults().grab(true, false).span(2, 1).applyTo(t);
+		fields.put(key, t);
+	}
+
+	@Override
+	public boolean performOk() {
+		if (toml == null || fields.isEmpty()) return true;
+		String before = toml.toString();
+		if (!presets.selected().isEmpty()) toml.set("preset", presets.selected());
+		fields.forEach((key, t) -> {
+			String text = t.getText().strip();
+			if (key.equals("switches")) toml.set(key, text.isEmpty() ? List.of() : Arrays.asList(text.split("\\s+")));
+			else toml.set(key, text);
+		});
+		if (before.equals(toml.toString())) return true;
+		try {
+			// Changing it builds the project, if Eclipse builds automatically.
+			file().setContents(new ByteArrayInputStream(toml.toString().getBytes(StandardCharsets.UTF_8)), true, true, null);
+			return true;
+		} catch (CoreException e) {
+			setErrorMessage(e.getStatus().getMessage());
+			return false;
+		}
+	}
+}

@@ -336,16 +336,16 @@ public class MicrocodeSimulatorTest {
 				val2 = 7
 				ldi val1
 				ldi val2
-				stmul          // mulA=7, mulB=6, result=42
-				ldmul          // A = 42
+				dspmul         // result=42
+				lddsp          // A = 42
 				""";
 		MicrocodeProgram prog = parser.parse(source);
 		sim.load(prog);
 
 		sim.step(); // A=6
 		sim.step(); // A=7, B=6
-		sim.step(); // stmul: mulA=7, mulB=6, pop
-		sim.step(); // ldmul: A=42
+		sim.step(); // dspmul
+		sim.step(); // lddsp: A=42
 		assertEquals(42, sim.getA());
 	}
 

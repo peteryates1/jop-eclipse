@@ -56,8 +56,6 @@ public class MicrocodeSimulator {
 	private int memReadData;
 
 	// Multiply unit
-	private int mulA;
-	private int mulB;
 	private long mulResult;
 
 	// Branch delay slot
@@ -124,8 +122,6 @@ public class MicrocodeSimulator {
 		memWriteAddr = 0;
 		memWriteData = 0;
 		memReadData = 0;
-		mulA = 0;
-		mulB = 0;
 		mulResult = 0;
 		pendingPC = -1;
 		delayCounter = 0;
@@ -279,6 +275,9 @@ public class MicrocodeSimulator {
 			case "add" -> { a = a + b; b = stack[sp]; sp--; }
 			case "sub" -> { a = b - a; b = stack[sp]; sp--; }
 
+			case "lddsp"  -> { a = (int) mulResult; b = stack[sp]; sp--; }
+			case "lddsph" -> { a = (int) (mulResult >> 32); b = stack[sp]; sp--; }
+
 			case "st0"  -> { stack[vp] = a; a = b; b = stack[sp]; sp--; }
 			case "st1"  -> { stack[vp + 1] = a; a = b; b = stack[sp]; sp--; }
 			case "st2"  -> { stack[vp + 2] = a; a = b; b = stack[sp]; sp--; }
@@ -297,7 +296,6 @@ public class MicrocodeSimulator {
 
 			case "stm" -> { scratchMem[operand] = a; a = b; b = stack[sp]; sp--; }
 
-			case "stmul"  -> { mulA = a; mulB = b; mulResult = (long) a * (long) b; a = b; b = stack[sp]; sp--; }
 			case "stmwa"  -> { memWriteAddr = a; a = b; b = stack[sp]; sp--; }
 			case "stmra"  -> { memReadAddr = a; performMemoryRead(); a = b; b = stack[sp]; sp--; }
 			case "stmwd"  -> { memWriteData = a; performMemoryWrite(); a = b; b = stack[sp]; sp--; }
@@ -337,7 +335,6 @@ public class MicrocodeSimulator {
 			case "ldi" -> { sp++; stack[sp] = b; b = a; a = scratchMem[operand + MicrocodeParser.CONSTANT_OFFSET]; }
 
 			case "ldmrd"     -> { sp++; stack[sp] = b; b = a; a = memReadData; }
-			case "ldmul"     -> { sp++; stack[sp] = b; b = a; a = (int) mulResult; }
 			case "ldbcstart" -> { sp++; stack[sp] = b; b = a; a = bcStart; }
 
 			case "ld0" -> { sp++; stack[sp] = b; b = a; a = stack[vp]; }
@@ -364,8 +361,8 @@ public class MicrocodeSimulator {
 			case "jbr"      -> { /* conditional bytecode branch - simplified nop */ }
 			case "stgs"     -> { /* getstatic start - simplified nop */ }
 			case "cinval"   -> { /* cache invalidate - nop in sim */ }
-			case "atmstart" -> { /* atomic start - nop in sim */ }
-			case "atmend"   -> { /* atomic end - nop in sim */ }
+
+			case "dspmul"   -> mulResult = (long) a * b;
 
 			// --- Jump instruction (with delay slots) ---
 			case "jmp" -> {

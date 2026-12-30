@@ -14,6 +14,9 @@ Require-Bundle: org.eclipse.core.runtime,
  org.eclipse.ui.console,
  org.eclipse.jdt.core,
  org.eclipse.jdt.ui,
+ org.eclipse.jdt.launching,
+ org.eclipse.jdt.debug.ui,
+ org.eclipse.core.expressions,
  org.eclipse.debug.core,
  org.eclipse.debug.ui,
  com.jopdesign.core,
@@ -22,7 +25,5 @@ Bundle-RequiredExecutionEnvironment: JavaSE-21
 Bundle-ActivationPolicy: lazy
 Export-Package: com.jopdesign.ui,
  com.jopdesign.ui.launch,
- com.jopdesign.ui.perspectives,
- com.jopdesign.ui.properties,
- com.jopdesign.ui.actions,
- com.jopdesign.ui.views
+ com.jopdesign.ui.project,
+ com.jopdesign.ui.wizard

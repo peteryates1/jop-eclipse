@@ -10,3 +10,4 @@ bin/
 *.link.txt
 .DS_Store
 .idea/
+/com.jopdesign.tests/screenshots/

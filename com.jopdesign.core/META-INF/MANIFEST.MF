@@ -10,19 +10,6 @@ Require-Bundle: org.eclipse.core.runtime,
  org.eclipse.jdt.core
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Bundle-ActivationPolicy: lazy
-Bundle-ClassPath: .,
- lib/jopsim.jar
 Export-Package: com.jopdesign.core,
- com.jopdesign.core.board,
- com.jopdesign.core.classpath,
- com.jopdesign.core.deploy,
- com.jopdesign.core.fpga,
- com.jopdesign.core.io,
- com.jopdesign.core.nature,
- com.jopdesign.core.builder,
- com.jopdesign.core.preferences,
- com.jopdesign.core.sim,
- com.jopdesign.core.sim.microcode,
- com.jopdesign.core.sim.protocol,
- com.jopdesign.core.sim.transport,
- com.jopdesign.core.toolchain
+ com.jopdesign.core.project,
+ com.jopdesign.core.sim.microcode

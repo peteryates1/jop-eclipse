@@ -7,8 +7,8 @@ import org.eclipse.jface.text.ITextHover;
 import org.eclipse.jface.text.ITextViewer;
 import org.eclipse.jface.text.Region;
 
-import com.jopdesign.microcode.syntax.MicrocodeInstructions;
-import com.jopdesign.microcode.syntax.MicrocodeInstructions.InstructionInfo;
+import com.jopdesign.core.sim.microcode.MicrocodeInstructions;
+import com.jopdesign.core.sim.microcode.MicrocodeInstructions.InstructionInfo;
 
 /**
  * Provides hover information for JOP microcode instructions.

@@ -1,0 +1,236 @@
+package com.jopdesign.tests.ui;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
+
+import org.eclipse.core.resources.IFile;
+import org.eclipse.core.resources.IMarker;
+import org.eclipse.core.resources.IProject;
+import org.eclipse.core.resources.IResource;
+import org.eclipse.core.resources.IncrementalProjectBuilder;
+import org.eclipse.core.resources.ResourcesPlugin;
+import org.eclipse.core.runtime.CoreException;
+import org.eclipse.debug.core.DebugEvent;
+import org.eclipse.debug.core.DebugPlugin;
+import org.eclipse.debug.core.IDebugEventSetListener;
+import org.eclipse.debug.core.ILaunch;
+import org.eclipse.debug.core.ILaunchConfigurationWorkingCopy;
+import org.eclipse.debug.core.ILaunchManager;
+import org.eclipse.debug.ui.DebugUITools;
+import org.eclipse.jdt.core.JavaCore;
+import org.eclipse.jdt.debug.core.IJavaStackFrame;
+import org.eclipse.jdt.debug.core.IJavaThread;
+import org.eclipse.jdt.debug.core.JDIDebugModel;
+import org.eclipse.swtbot.eclipse.finder.SWTWorkbenchBot;
+import org.eclipse.swtbot.swt.finder.junit.SWTBotJunit4ClassRunner;
+import org.eclipse.swtbot.swt.finder.utils.SWTBotPreferences;
+import org.eclipse.swtbot.swt.finder.widgets.SWTBotShell;
+import org.eclipse.ui.console.TextConsole;
+import org.junit.BeforeClass;
+import org.junit.FixMethodOrder;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.junit.runners.MethodSorters;
+
+import com.jopdesign.core.project.JopNature;
+import com.jopdesign.core.project.JopToml;
+import com.jopdesign.ui.launch.JopLaunch;
+import com.jopdesign.ui.launch.JopLaunchShortcut;
+
+/**
+ * What somebody does with a JOP project, in Eclipse's own windows, one after the other: makes
+ * one by the wizard, runs it, debugs it, and changes its design. $JOP_REPOSITORY is a
+ * jop-spinalhdl, whose jop really makes the designs.
+ */
+@RunWith(SWTBotJunit4ClassRunner.class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+public class JopProjectTest {
+
+	private static final String NAME = "hello", SAYS = "Hello from JOP, 1 to 100 is 5050", PRESET = "ep4cgx150Serial";
+	private static final SWTWorkbenchBot bot = new SWTWorkbenchBot();
+
+	@BeforeClass
+	public static void begin() {
+		assertNotNull("JOP_REPOSITORY names a jop-spinalhdl", System.getenv("JOP_REPOSITORY"));
+		SWTBotPreferences.TIMEOUT = 15000;
+		bot.views().stream().filter(v -> v.getTitle().equals("Welcome")).forEach(v -> v.close());
+	}
+
+	private static IProject project() {
+		return ResourcesPlugin.getWorkspace().getRoot().getProject(NAME);
+	}
+
+	private static void until(String what, int seconds, BooleanSupplier is) throws InterruptedException {
+		for (long end = System.nanoTime() + seconds * 1_000_000_000L; !is.getAsBoolean(); Thread.sleep(100)) {
+			assertTrue("in " + seconds + " s not: " + what, System.nanoTime() < end);
+		}
+	}
+
+	private static String problems() {
+		try {
+			return Arrays.stream(project().findMarkers(IMarker.PROBLEM, true, IResource.DEPTH_INFINITE)).filter(m -> m.getAttribute(IMarker.SEVERITY, 0) == IMarker.SEVERITY_ERROR)
+				.map(m -> m.getResource().getName() + ":" + m.getAttribute(IMarker.LINE_NUMBER, 0) + ": " + m.getAttribute(IMarker.MESSAGE, "")).collect(Collectors.joining("\n"));
+		} catch (CoreException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	private static void build() throws CoreException {
+		project().build(IncrementalProjectBuilder.INCREMENTAL_BUILD, null);
+	}
+
+	/** What Eclipse's console shows of it. */
+	private static String output(ILaunch launch) {
+		return launch.getProcesses().length > 0 && DebugUITools.getConsole(launch.getProcesses()[0]) instanceof TextConsole c ? c.getDocument().get() : "";
+	}
+
+	private static ILaunch launch(String on, String mode, String terminal) throws CoreException {
+		ILaunchConfigurationWorkingCopy c = JopLaunchShortcut.configuration(project(), "", on).getWorkingCopy();
+		c.setAttribute(JopLaunch.TERMINAL, terminal);
+		return c.launch(mode, null, true);
+	}
+
+	@Test
+	public void a_theWizardMakesAProject() throws Exception {
+		bot.menu("File").menu("New").menu("Other...").click();
+		SWTBotShell shell = bot.shell("New");
+		shell.activate();
+		bot.tree().expandNode("JOP").select("JOP Project");
+		bot.button("Next >").click();
+		bot.textWithLabel("Project name:").setText(NAME);
+		assertTrue("not without a design", !bot.button("Finish").isEnabled());
+		bot.tree().expandNode("qmtech-ep4cgx150-db-v4").select(PRESET);
+		bot.button("Finish").click();
+		until("the wizard's project", 60, () -> project().exists() && JopNature.has(project()));
+		build();
+		assertEquals("", problems());
+		assertEquals(PRESET, new JopToml(JopNature.toml(project()).readString()).get("preset"));
+		assertNotNull("its design is made", JopNature.platform(project()));
+		assertTrue("its String is JOP's", JavaCore.create(project()).findType("java.lang.String").getPath().toString().endsWith("jop-runtime.jar"));
+	}
+
+	@Test
+	public void b_theEditorKnowsWhatJopHasNot() throws Exception {
+		IFile f = project().getFile("src/Bad.java");
+		f.create(new ByteArrayInputStream("class Bad { java.util.concurrent.ForkJoinPool p; }".getBytes(StandardCharsets.UTF_8)), true, null);
+		try {
+			build();
+			assertTrue(problems(), problems().startsWith("Bad.java:1: java.util.concurrent cannot be resolved"));
+		} finally {
+			f.delete(true, null);
+		}
+		build();
+		assertEquals("", problems());
+	}
+
+	@Test
+	public void c_runsInTheSimulator() throws Exception {
+		ILaunch l = launch(JopLaunch.SIMULATOR, ILaunchManager.RUN_MODE, "");
+		until("the program's end", 120, l::isTerminated);
+		until("its output in the console", 10, () -> output(l).contains(SAYS));
+	}
+
+	@Test
+	public void d_runsOnTheDesignWithATerminal() throws Exception {
+		java.nio.file.Path port = java.nio.file.Files.createTempDirectory("jop").resolve("port");
+		ILaunch l = launch(JopLaunch.DESIGN, ILaunchManager.RUN_MODE, port.toString());
+		until("a serial port", 120, () -> java.nio.file.Files.exists(port));
+		// As a terminal does, from before the program begins to after its end.
+		StringBuilder heard = new StringBuilder();
+		try (var in = new java.io.FileInputStream(port.toFile())) {
+			byte[] some = new byte[1024];
+			for (int n; (n = in.read(some)) > 0;) heard.append(new String(some, 0, n, StandardCharsets.US_ASCII));
+		} catch (java.io.IOException gone) {
+			heard.append(" [").append(gone.getMessage()).append("]");
+		}
+		assertTrue("the terminal shows " + heard, heard.indexOf(SAYS) >= 0 && heard.indexOf("JVM exit!") >= 0);
+		until("the program's end", 60, l::isTerminated);
+	}
+
+	private static void debugs(String on) throws Exception {
+		LinkedBlockingQueue<IJavaThread> stopped = new LinkedBlockingQueue<>();
+		IDebugEventSetListener listener = all -> {
+			for (DebugEvent e : all) if (e.getKind() == DebugEvent.SUSPEND && e.getSource() instanceof IJavaThread t) stopped.add(t);
+		};
+		DebugPlugin.getDefault().addDebugEventListener(listener);
+		var at = JDIDebugModel.createLineBreakpoint(project().getFile("src/Hello.java"), "Hello", 8, -1, -1, 0, true, null);
+		try {
+			ILaunch l = launch(on, ILaunchManager.DEBUG_MODE, "");
+			IJavaThread t = stopped.poll(120, TimeUnit.SECONDS);
+			assertNotNull("it comes to the breakpoint; it says " + output(l), t);
+			IJavaStackFrame f = (IJavaStackFrame) t.getTopStackFrame();
+			assertEquals(8, f.getLineNumber());
+			assertEquals("5050", f.findVariable("sum").getValue().getValueString());
+			assertTrue("its source is found", l.getSourceLocator().getSourceElement(f) instanceof IFile);
+			f.findVariable("sum").setValue("1");
+			t.resume();
+			until("the program's end", 60, l::isTerminated);
+			until("the changed value in the console", 10, () -> output(l).matches("(?s).*1 to 100 is 1\\s.*"));
+		} finally {
+			at.delete();
+			DebugPlugin.getDefault().removeDebugEventListener(listener);
+		}
+	}
+
+	@Test
+	public void e_debugsInTheSimulator() throws Exception {
+		debugs(JopLaunch.SIMULATOR);
+	}
+
+	@Test
+	public void f_debugsOnTheDesign() throws Exception {
+		debugs(JopLaunch.DESIGN);
+	}
+
+	@Test
+	public void g_aMistakeInTheDesignIsAProblemAtItsLine() throws Exception {
+		IFile toml = JopNature.toml(project());
+		String good = toml.readString();
+		toml.setContents(new ByteArrayInputStream((good + "colour = \"red\"\n").getBytes(StandardCharsets.UTF_8)), true, true, null);
+		build();
+		assertTrue(problems(), problems().startsWith("jop.toml:4: there is no 'colour'"));
+		try {
+			launch(JopLaunch.SIMULATOR, ILaunchManager.RUN_MODE, "");
+			throw new AssertionError("it runs, with a design that is refused");
+		} catch (CoreException e) {
+			assertTrue(e.getStatus().getMessage(), e.getStatus().getMessage().contains("colour"));
+		}
+		toml.setContents(new ByteArrayInputStream(good.getBytes(StandardCharsets.UTF_8)), true, true, null);
+		build();
+		assertEquals("", problems());
+	}
+
+	@Test
+	public void h_thePageChangesTheDesign() throws Exception {
+		java.nio.file.Path before = JopNature.platform(project());
+		bot.perspectiveById("com.jopdesign.ui.jopPerspective").activate();
+		bot.viewById("org.eclipse.jdt.ui.PackageExplorer").show();
+		bot.viewById("org.eclipse.jdt.ui.PackageExplorer").bot().tree().getTreeItem(NAME).select()
+			.contextMenu().menu("Properties", false, 0).click();  // not the one in Show In
+		SWTBotShell shell = bot.shell("Properties for " + NAME);
+		shell.activate();
+		bot.tree().select("JOP");
+		assertEquals("the page shows what is there", PRESET, bot.tree(1).selection().get(0, 0));
+		bot.textWithLabel("Changed in it:").setText("stack=512");
+		bot.button("Apply and Close").click();
+		until("jop.toml with it", 30, () -> {
+			try {
+				return new JopToml(JopNature.toml(project()).readString()).list("switches").equals(java.util.List.of("stack=512"));
+			} catch (CoreException e) {
+				return false;
+			}
+		});
+		build();
+		assertEquals("", problems());
+		assertTrue("another design is made", !before.equals(JopNature.platform(project())) && JopNature.platform(project()).toString().endsWith("stack512"));
+	}
+}

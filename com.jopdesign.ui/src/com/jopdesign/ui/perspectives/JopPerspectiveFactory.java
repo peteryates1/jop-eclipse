@@ -32,6 +32,7 @@ public class JopPerspectiveFactory implements IPerspectiveFactory {
 		bottom.addView(IPageLayout.ID_PROP_SHEET);
 
 		// New wizard shortcuts (appear in right-click → New)
+		layout.addNewWizardShortcut("com.jopdesign.ui.newProject");
 		layout.addNewWizardShortcut("org.eclipse.jdt.ui.wizards.JavaProjectWizard");
 		layout.addNewWizardShortcut("org.eclipse.jdt.ui.wizards.NewPackageCreationWizard");
 		layout.addNewWizardShortcut("org.eclipse.jdt.ui.wizards.NewClassCreationWizard");
@@ -55,6 +56,5 @@ public class JopPerspectiveFactory implements IPerspectiveFactory {
 
 		layout.addPerspectiveShortcut("org.eclipse.jdt.ui.JavaPerspective");
 		layout.addPerspectiveShortcut("org.eclipse.debug.ui.DebugPerspective");
-		layout.addPerspectiveShortcut(JopDebugPerspectiveFactory.PERSPECTIVE_ID);
 	}
 }
