@@ -35,6 +35,7 @@ import org.eclipse.swtbot.eclipse.finder.SWTWorkbenchBot;
 import org.eclipse.swtbot.swt.finder.junit.SWTBotJunit4ClassRunner;
 import org.eclipse.swtbot.swt.finder.utils.SWTBotPreferences;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotShell;
+import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.console.TextConsole;
 import org.junit.BeforeClass;
 import org.junit.FixMethodOrder;
@@ -42,6 +43,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.MethodSorters;
 
+import com.jopdesign.core.project.JopCommand;
 import com.jopdesign.core.project.JopNature;
 import com.jopdesign.core.project.JopToml;
 import com.jopdesign.ui.launch.JopLaunch;
@@ -100,9 +102,15 @@ public class JopProjectTest {
 		return c.launch(mode, null, true);
 	}
 
+	private static void newOther() {
+		// Without a window manager none is active once a dialog has closed.
+		PlatformUI.getWorkbench().getDisplay().syncExec(() -> PlatformUI.getWorkbench().getWorkbenchWindows()[0].getShell().forceActive());
+		bot.menu("File").menu("New").menu("Other...").click();
+	}
+
 	@Test
 	public void a_theWizardMakesAProject() throws Exception {
-		bot.menu("File").menu("New").menu("Other...").click();
+		newOther();
 		SWTBotShell shell = bot.shell("New");
 		shell.activate();
 		bot.tree().expandNode("JOP").select("JOP Project");
@@ -264,6 +272,46 @@ public class JopProjectTest {
 		ILaunch l = launch(JopLaunch.DESIGN, ILaunchManager.RUN_MODE, "");
 		until("the program's end", 120, l::isTerminated);
 		until("its output in the console", 10, () -> output(l).contains(SAYS));
+	}
+
+	@Test
+	public void k_aRepositoryOfItsOwn() throws Exception {
+		String of = "cloned";
+		IProject p = ResourcesPlugin.getWorkspace().getRoot().getProject(of);
+		java.nio.file.Path folder = ResourcesPlugin.getWorkspace().getRoot().getLocation().toPath().resolve(of);
+		for (boolean finish : new boolean[] { false, true }) {
+			newOther();
+			bot.shell("New").activate();
+			bot.tree().expandNode("JOP").select("JOP Project");
+			bot.button("Next >").click();
+			assertTrue("a copy goes into a named project", !bot.button("Clone a Copy for This Project...").isEnabled());
+			bot.textWithLabel("Project name:").setText(of);
+			for (String from : new String[] { "/nowhere", System.getenv("JOP_REPOSITORY") }) {
+				bot.button("Clone a Copy for This Project...").click();
+				bot.shell("Clone a Copy").activate();
+				bot.text().setText(from);
+				bot.button("OK").click();
+				bot.shell("New JOP Project").activate();
+				if (from.equals("/nowhere")) until("no copy left of what is no repository", 30, () -> !java.nio.file.Files.exists(folder) && bot.button("Clone a Copy for This Project...").isEnabled());
+			}
+			until("the copy", 120, () -> bot.tree().getAllItems().length > 0 && !bot.textWithLabel("Project name:").isEnabled());
+			if (finish) {
+				bot.tree().expandNode("colorlight-i5").select("colorlightI5Bram");
+				bot.button("Finish").click();
+			} else {
+				bot.button("Cancel").click();
+				until("nothing left after Cancel", 30, () -> !java.nio.file.Files.exists(folder));
+			}
+		}
+		until("the project", 60, () -> p.exists() && JopNature.has(p));
+		assertEquals(folder.resolve("jop-spinalhdl"), JopCommand.repository(p));
+		assertTrue("the other project keeps the other one", !JopCommand.repository(project()).startsWith(folder));
+		p.build(IncrementalProjectBuilder.INCREMENTAL_BUILD, null);
+		assertEquals("", Arrays.stream(p.findMarkers(IMarker.PROBLEM, true, IResource.DEPTH_INFINITE)).map(m -> m.getResource() + ": " + m.getAttribute(IMarker.MESSAGE, "")).collect(Collectors.joining("\n")));
+		assertTrue("made in the copy", java.nio.file.Files.isDirectory(folder.resolve("jop-spinalhdl/build/colorlightI5Bram")));
+		p.refreshLocal(IResource.DEPTH_INFINITE, null);
+		assertTrue("Eclipse does not look through it", !p.getFolder("jop-spinalhdl").exists());
+		p.delete(true, true, null);
 	}
 
 	/**

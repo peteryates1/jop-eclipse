@@ -64,9 +64,16 @@ public class NewJopProjectWizard extends Wizard implements INewWizard {
 	}
 
 	@Override
+	public boolean performCancel() {
+		page.forget();
+		return true;
+	}
+
+	@Override
 	public boolean performFinish() {
 		String name = page.name(), preset = page.preset(), repository = page.repository();
-		if (!repository.equals(String.valueOf(JopCommand.repository()))) {
+		boolean own = page.own();
+		if (!own && !repository.equals(String.valueOf(JopCommand.repository()))) {
 			var node = InstanceScope.INSTANCE.getNode(JopCorePlugin.PLUGIN_ID);
 			node.put(JopCommand.REPOSITORY, repository);
 			try {
@@ -80,7 +87,7 @@ public class NewJopProjectWizard extends Wizard implements INewWizard {
 			getContainer().run(true, true, new WorkspaceModifyOperation() {
 				@Override
 				protected void execute(IProgressMonitor monitor) throws CoreException {
-					make(project, preset, monitor);
+					make(project, preset, own, monitor);
 				}
 			});
 			IDE.openEditor(workbench.getActiveWorkbenchWindow().getActivePage(), project.getFile("src/Hello.java"));
@@ -96,10 +103,12 @@ public class NewJopProjectWizard extends Wizard implements INewWizard {
 		return true;
 	}
 
-	public static void make(IProject project, String preset, IProgressMonitor monitor) throws CoreException {
+	public static void make(IProject project, String preset, boolean own, IProgressMonitor monitor) throws CoreException {
 		IProjectDescription d = project.getWorkspace().newProjectDescription(project.getName());
 		project.create(d, monitor);
 		project.open(monitor);
+		project.setDefaultCharset("UTF-8", monitor);
+		if (own) JopCommand.own(project, NewJopProjectPage.COPY);
 		JopToml toml = new JopToml("# What this project's programs are for; `jop help` says what can be in here.\n");
 		toml.set("preset", preset);
 		toml.set("main", "src/Hello.java");

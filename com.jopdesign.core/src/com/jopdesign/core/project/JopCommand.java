@@ -7,12 +7,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
+import org.eclipse.core.resources.FileInfoMatcherDescription;
+import org.eclipse.core.resources.IProject;
+import org.eclipse.core.resources.IResourceFilterDescription;
+import org.eclipse.core.resources.ProjectScope;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.Status;
 import org.eclipse.core.runtime.preferences.InstanceScope;
+import org.osgi.service.prefs.BackingStoreException;
 
 import com.jopdesign.core.JopCorePlugin;
 
@@ -35,23 +41,53 @@ public final class JopCommand {
 		return at.isBlank() ? null : Path.of(at.strip());
 	}
 
+	/** This project's: a copy of its own, if it has one, or the one in the preferences. */
+	public static Path repository(IProject project) {
+		String own = new ProjectScope(project).getNode(JopCorePlugin.PLUGIN_ID).get(REPOSITORY, "");
+		return own.isBlank() || project.getLocation() == null ? repository() : project.getLocation().toPath().resolve(own);
+	}
+
+	/** Gives this project a repository of its own: a folder in it, which Eclipse is not to look through. */
+	public static void own(IProject project, String folder) throws CoreException {
+		project.createFilter(IResourceFilterDescription.EXCLUDE_ALL | IResourceFilterDescription.FOLDERS,
+			new FileInfoMatcherDescription("org.eclipse.core.resources.regexFilterMatcher", Pattern.quote(folder)), 0, null);
+		var node = new ProjectScope(project).getNode(JopCorePlugin.PLUGIN_ID);
+		node.put(REPOSITORY, folder);
+		try {
+			node.flush();
+		} catch (BackingStoreException e) {
+			throw failure("cannot write the project's settings", e);
+		}
+	}
+
+	/** git clone; the folder must not be there, and its parent need not. */
+	public static void copy(String from, Path to, IProgressMonitor monitor) throws CoreException {
+		try {
+			Files.createDirectories(to.getParent());
+		} catch (IOException e) {
+			throw failure("cannot make " + to.getParent(), e);
+		}
+		run(List.of("git", "clone", "--quiet", from, to.toString()), to.getParent().toFile(), monitor);
+	}
+
 	/** What is wrong with this folder as a repository, or null. */
 	public static String wrong(Path repository) {
 		if (repository == null) return "Say where jop-spinalhdl is: Window > Preferences > JOP";
 		return Files.isExecutable(repository.resolve("jop")) ? null : repository + " has no jop: it is no jop-spinalhdl, or an old one";
 	}
 
-	public static List<String> line(List<String> args) throws CoreException {
-		String wrong = wrong(repository());
+	public static List<String> line(IProject project, List<String> args) throws CoreException {
+		Path repository = repository(project);
+		String wrong = wrong(repository);
 		if (wrong != null) throw failure(wrong, null);
-		List<String> line = new ArrayList<>(List.of(repository().resolve("jop").toString()));
+		List<String> line = new ArrayList<>(List.of(repository.resolve("jop").toString()));
 		line.addAll(args);
 		return line;
 	}
 
 	/** Runs it, and gives what it says; a command that fails is a CoreException with its last line. */
-	public static String run(File folder, IProgressMonitor monitor, String... args) throws CoreException {
-		return run(line(List.of(args)), folder, monitor);
+	public static String run(IProject project, IProgressMonitor monitor, String... args) throws CoreException {
+		return run(line(project, List.of(args)), project.getLocation().toFile(), monitor);
 	}
 
 	/** The presets of this repository, which need not be the one in the preferences yet: a board's line, then its presets', indented. */

@@ -82,7 +82,7 @@ public class JopLaunch extends LaunchConfigurationDelegate {
 		if (on.equals(DESIGN) && !terminal.isBlank()) args.addAll(List.of("--console", terminal));
 		int port = debug ? SocketUtil.findFreePort() : 0;
 		if (debug) args.addAll(List.of("--listen", "" + port));
-		List<String> line = JopCommand.line(args);
+		List<String> line = JopCommand.line(project, args);
 		Process p = DebugPlugin.exec(line.toArray(String[]::new), project.getLocation().toFile(), DebugPlugin.getDefault().getLaunchManager().getEnvironment(c));
 		IProcess process = DebugPlugin.newProcess(launch, p, "jop " + String.join(" ", args), Map.of(IProcess.ATTR_CMDLINE, String.join(" ", line)));
 		if (debug) attach(launch, process, port, monitor);

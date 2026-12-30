@@ -57,7 +57,7 @@ public class JopPropertyPage extends PropertyPage {
 		own.addListener(SWT.Selection, e -> own(design, own));
 		shows(design, own);
 		presets = new PresetTree(c, () -> { });
-		setErrorMessage(presets.show(JopCommand.repository(), toml.get("preset")));
+		setErrorMessage(presets.show(JopCommand.repository(file().getProject()), toml.get("preset")));
 		field(c, "switches", "Changed in it:", "for instance  cores=2  debug=PICO_UART0", String.join(" ", toml.list("switches")));
 		field(c, "main", "Program:", "src/Hello.java", toml.get("main"));
 		field(c, "port", "Board's console:", "/dev/ttyACM0", toml.get("port"));
@@ -75,7 +75,7 @@ public class JopPropertyPage extends PropertyPage {
 	private void own(Label design, Button own) {
 		IProject project = file().getProject();
 		try {
-			JopCommand.run(project.getLocation().toFile(), null, "design");
+			JopCommand.run(project, null, "design");
 			project.refreshLocal(IResource.DEPTH_ONE, null);
 			toml = new JopToml(file().readString());
 			presets.none();

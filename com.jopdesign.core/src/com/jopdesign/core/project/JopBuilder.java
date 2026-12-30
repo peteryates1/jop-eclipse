@@ -30,7 +30,7 @@ public class JopBuilder extends IncrementalProjectBuilder {
 		}
 		monitor.subTask("The design of " + project.getName());
 		try {
-			JopCommand.run(project.getLocation().toFile(), monitor, "make");
+			JopCommand.run(project, monitor, "make");
 		} catch (CoreException e) {
 			problem(toml, e.getStatus().getMessage());
 			return null;

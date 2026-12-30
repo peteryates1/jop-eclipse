@@ -6,7 +6,8 @@ on the board. All of it is done by the `jop` command of a jop-spinalhdl reposito
 without Eclipse as well; the plugin needs to know where that repository is, and `jop` needs a
 JDK, sbt and, for the simulated design, Verilator.
 
-- **File > New > Project > JOP > JOP Project** asks for a name and one of the repository's presets.
+- **File > New > Project > JOP > JOP Project** asks for a name and one of the repository's presets;
+  it can clone a repository for that project alone.
   The project is a Java project with a `jop.toml`
   ([what can be in it](https://github.com/peteryates1/jop-spinalhdl/blob/main/docs/programmers-guide.md)),
   a program to begin with, and JOP's library in place of the JRE's: the editor marks what JOP has not.
