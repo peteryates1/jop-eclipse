@@ -9,16 +9,20 @@ import java.util.Map;
 
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
+import org.eclipse.core.resources.IResource;
 import org.eclipse.core.runtime.Adapters;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.layout.GridLayoutFactory;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
+import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.dialogs.PropertyPage;
+import org.eclipse.ui.ide.IDE;
 
 import com.jopdesign.core.project.JopCommand;
 import com.jopdesign.core.project.JopNature;
@@ -46,6 +50,12 @@ public class JopPropertyPage extends PropertyPage {
 			setErrorMessage(e.getStatus().getMessage());
 			return c;
 		}
+		Label design = new Label(c, SWT.NONE);
+		GridDataFactory.fillDefaults().grab(true, false).span(2, 1).align(SWT.FILL, SWT.CENTER).applyTo(design);
+		Button own = new Button(c, SWT.PUSH);
+		own.setText("Make It a Design of Its Own");
+		own.addListener(SWT.Selection, e -> own(design, own));
+		shows(design, own);
 		presets = new PresetTree(c, () -> { });
 		setErrorMessage(presets.show(JopCommand.repository(), toml.get("preset")));
 		field(c, "switches", "Changed in it:", "for instance  cores=2  debug=PICO_UART0", String.join(" ", toml.list("switches")));
@@ -53,6 +63,27 @@ public class JopPropertyPage extends PropertyPage {
 		field(c, "port", "Board's console:", "/dev/ttyACM0", toml.get("port"));
 		field(c, "debug-port", "Debugger's own line:", "only if the design has one", toml.get("debug-port"));
 		return c;
+	}
+
+	private void shows(Label design, Button own) {
+		boolean has = !toml.get("design").isEmpty();
+		design.setText(has ? "Its design is its own, " + toml.get("design") + "; choosing a preset puts that in its place." : "Its design is a preset:");
+		own.setEnabled(!has);
+	}
+
+	/** By jop design, from the preset jop.toml names now; the file is the project's to change. */
+	private void own(Label design, Button own) {
+		IProject project = file().getProject();
+		try {
+			JopCommand.run(project.getLocation().toFile(), null, "design");
+			project.refreshLocal(IResource.DEPTH_ONE, null);
+			toml = new JopToml(file().readString());
+			presets.none();
+			shows(design, own);
+			IDE.openEditor(PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage(), project.getFile(toml.get("design")));
+		} catch (CoreException e) {
+			setErrorMessage(e.getStatus().getMessage());
+		}
 	}
 
 	private void field(Composite c, String key, String label, String hint, String value) {
@@ -68,7 +99,10 @@ public class JopPropertyPage extends PropertyPage {
 	public boolean performOk() {
 		if (toml == null || fields.isEmpty()) return true;
 		String before = toml.toString();
-		if (!presets.selected().isEmpty()) toml.set("preset", presets.selected());
+		if (!presets.selected().isEmpty()) {
+			toml.set("design", "");
+			toml.set("preset", presets.selected());
+		}
 		fields.forEach((key, t) -> {
 			String text = t.getText().strip();
 			if (key.equals("switches")) toml.set(key, text.isEmpty() ? List.of() : Arrays.asList(text.split("\\s+")));

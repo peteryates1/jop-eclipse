@@ -1,6 +1,8 @@
 package com.jopdesign.core.project;
 
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IMarker;
@@ -26,7 +28,7 @@ public class JopBuilder extends IncrementalProjectBuilder {
 			problem(project, "The project has no jop.toml, which says which design it is for");
 			return null;
 		}
-		monitor.subTask("The design of " + new JopToml(toml.readString()).get("preset"));
+		monitor.subTask("The design of " + project.getName());
 		try {
 			JopCommand.run(project.getLocation().toFile(), monitor, "make");
 		} catch (CoreException e) {
@@ -43,12 +45,17 @@ public class JopBuilder extends IncrementalProjectBuilder {
 		return null;
 	}
 
-	private static void problem(IResource at, String what) throws CoreException {
-		var line = java.util.regex.Pattern.compile("^.*jop\\.toml:(\\d+): (.*)$").matcher(what);
-		boolean named = line.matches();
-		IMarker m = at.createMarker(PROBLEM);
-		m.setAttribute(IMarker.SEVERITY, IMarker.SEVERITY_ERROR);
-		m.setAttribute(IMarker.LINE_NUMBER, named ? Integer.parseInt(line.group(1)) : 1);
-		m.setAttribute(IMarker.MESSAGE, named ? line.group(2) : what);
+	private static final Pattern AT_LINE = Pattern.compile("^(?:.*/)?(\\w[\\w-]*\\.toml):(?:(\\d+):)? (.*?)(?: \\(line (\\d+), column \\d+\\))?$");
+
+	/** At the line and in the file it names, jop.toml or the project's own design, or here. */
+	private static void problem(IResource here, String what) throws CoreException {
+		Matcher m = AT_LINE.matcher(what);
+		IResource at = m.matches() && here.getProject().getFile(m.group(1)).exists() ? here.getProject().getFile(m.group(1)) : here;
+		boolean named = m.matches();
+		String line = !named ? null : m.group(2) != null ? m.group(2) : m.group(4);
+		IMarker marker = at.createMarker(PROBLEM);
+		marker.setAttribute(IMarker.SEVERITY, IMarker.SEVERITY_ERROR);
+		marker.setAttribute(IMarker.LINE_NUMBER, line == null ? 1 : Integer.parseInt(line));
+		marker.setAttribute(IMarker.MESSAGE, named ? m.group(3) : what);
 	}
 }

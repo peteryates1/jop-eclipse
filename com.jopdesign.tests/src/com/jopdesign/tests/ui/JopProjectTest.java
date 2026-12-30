@@ -210,16 +210,19 @@ public class JopProjectTest {
 		assertEquals("", problems());
 	}
 
-	@Test
-	public void h_thePageChangesTheDesign() throws Exception {
-		java.nio.file.Path before = JopNature.platform(project());
+	private static void openPage() {
 		bot.perspectiveById("com.jopdesign.ui.jopPerspective").activate();
 		bot.viewById("org.eclipse.jdt.ui.PackageExplorer").show();
 		bot.viewById("org.eclipse.jdt.ui.PackageExplorer").bot().tree().getTreeItem(NAME).select()
 			.contextMenu().menu("Properties", false, 0).click();  // not the one in Show In
-		SWTBotShell shell = bot.shell("Properties for " + NAME);
-		shell.activate();
+		bot.shell("Properties for " + NAME).activate();
 		bot.tree().select("JOP");
+	}
+
+	@Test
+	public void h_thePageChangesTheDesign() throws Exception {
+		java.nio.file.Path before = JopNature.platform(project());
+		openPage();
 		assertEquals("the page shows what is there", PRESET, bot.tree(1).selection().get(0, 0));
 		bot.textWithLabel("Changed in it:").setText("stack=512");
 		bot.button("Apply and Close").click();
@@ -235,12 +238,40 @@ public class JopProjectTest {
 		assertTrue("another design is made", !before.equals(JopNature.platform(project())) && JopNature.platform(project()).toString().endsWith("stack512"));
 	}
 
+	private static void write(IFile f, String text) throws CoreException {
+		f.setContents(new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)), true, true, null);
+	}
+
+	@Test
+	public void i_aDesignOfItsOwn() throws Exception {
+		openPage();
+		bot.button("Make It a Design of Its Own").click();
+		assertTrue("once", !bot.button("Make It a Design of Its Own").isEnabled());
+		bot.button("Apply and Close").click();
+		JopToml toml = new JopToml(JopNature.toml(project()).readString());
+		assertEquals("design.toml", toml.get("design"));
+		assertEquals("", toml.get("preset"));
+		IFile design = project().getFile("design.toml");
+		String text = design.readString();
+		write(design, text.replace("[[systems.plls]]", "[[systems.plls"));
+		build();
+		int line = text.substring(0, text.indexOf("[[systems.plls]]")).split("\n", -1).length;
+		assertTrue(problems(), problems().startsWith("design.toml:" + line + ": TOML:"));
+		write(design, text.replace("name = \"main\"", "name = \"main\"\ncpuCnt = 2"));
+		build();
+		assertEquals("", problems());
+		assertTrue(java.nio.file.Files.readString(JopNature.platform(project()).resolve("platform.toml")).contains("cores = 2"));
+		ILaunch l = launch(JopLaunch.DESIGN, ILaunchManager.RUN_MODE, "");
+		until("the program's end", 120, l::isTerminated);
+		until("its output in the console", 10, () -> output(l).contains(SAYS));
+	}
+
 	/**
 	 * $JOP_BOARD is the lines of jop.toml for a board that holds its design, separated by
 	 * semicolons: preset = "xc7k325tDdr3"; switches = ["debug=PICO_UART0"]; port = "/dev/..."; ...
 	 */
 	@Test
-	public void i_runsAndDebugsOnTheBoard() throws Exception {
+	public void j_runsAndDebugsOnTheBoard() throws Exception {
 		assumeTrue("no board: $JOP_BOARD", System.getenv("JOP_BOARD") != null);
 		String lines = System.getenv("JOP_BOARD").replaceAll(";\\s*", "\n") + "\nmain = \"src/Hello.java\"\n";
 		JopNature.toml(project()).setContents(new ByteArrayInputStream(lines.getBytes(StandardCharsets.UTF_8)), true, true, null);

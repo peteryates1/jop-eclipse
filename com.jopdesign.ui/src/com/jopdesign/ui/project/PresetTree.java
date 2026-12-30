@@ -50,6 +50,10 @@ final class PresetTree {
 		return null;
 	}
 
+	void none() {
+		tree.deselectAll();
+	}
+
 	/** Empty if none is selected, or a board. */
 	String selected() {
 		TreeItem[] s = tree.getSelection();

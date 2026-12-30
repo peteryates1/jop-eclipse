@@ -13,6 +13,8 @@ JDK, sbt and, for the simulated design, Verilator.
 - **Building** it makes the design's library and simulators, in most of a minute the first time and
   again only when `jop.toml` or the repository has changed. A mistake in `jop.toml` is a problem at
   its line. The project's **Properties > JOP** changes the preset, its switches, the program and the ports.
+- **A design of its own:** a button there copies the preset's file into the project as `design.toml`,
+  for clocks, cores, caches, compute units and devices of one's own.
 - **Run As** and **Debug As > JOP Program** run it *in the simulator* (quick), *on the simulated
   design* (exact, and slower) or *on the board* (which has to hold the design). Debugging is
   Eclipse's own for Java: breakpoints, steps, variables. In **Run Configurations** the simulated
@@ -24,7 +26,8 @@ JDK, sbt and, for the simulated design, Verilator.
 
 ## Building
 
-With Java 21 and Maven 3.9:
+The [guide](https://github.com/peteryates1/jop-spinalhdl/blob/main/docs/getting-started-eclipse.md)
+has it step by step. With Java 21 and Maven 3.9 (`-DskipTests` makes it without them):
 
     JOP_REPOSITORY=<jop-spinalhdl> xvfb-run -a mvn clean verify
 
