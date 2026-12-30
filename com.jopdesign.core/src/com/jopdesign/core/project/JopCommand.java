@@ -32,7 +32,16 @@ public final class JopCommand {
 	/** The preference that says where the repository is. */
 	public static final String REPOSITORY = "repository";
 
+	/** The preference that says where a project's own copy is cloned from: this one, or somebody's fork. */
+	public static final String CLONE_FROM = "cloneFrom";
+	public static final String USUAL = "https://github.com/peteryates1/jop-spinalhdl.git";
+
 	private JopCommand() {}
+
+	public static String cloneFrom() {
+		String from = InstanceScope.INSTANCE.getNode(JopCorePlugin.PLUGIN_ID).get(CLONE_FROM, "");
+		return from.isBlank() ? USUAL : from.strip();
+	}
 
 	/** Where the repository is, or null; $JOP_REPOSITORY if the preference does not say. */
 	public static Path repository() {

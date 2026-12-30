@@ -102,7 +102,7 @@ public class JopProjectTest {
 		return c.launch(mode, null, true);
 	}
 
-	private static void newOther() {
+	static void newOther() {
 		// Without a window manager none is active once a dialog has closed.
 		PlatformUI.getWorkbench().getDisplay().syncExec(() -> PlatformUI.getWorkbench().getWorkbenchWindows()[0].getShell().forceActive());
 		bot.menu("File").menu("New").menu("Other...").click();

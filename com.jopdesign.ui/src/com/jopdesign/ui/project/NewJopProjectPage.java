@@ -31,7 +31,6 @@ import com.jopdesign.core.project.JopCommand;
 /** A name, the repository, which can be a new copy for this project, and one of its presets. */
 public class NewJopProjectPage extends WizardPage {
 
-	private static final String FROM = "https://github.com/peteryates1/jop-spinalhdl.git";
 	/** The copy's folder in the project. */
 	public static final String COPY = "jop-spinalhdl";
 
@@ -75,7 +74,7 @@ public class NewJopProjectPage extends WizardPage {
 
 	/** Now, for its presets are to be chosen from. */
 	private void copy() {
-		InputDialog from = new InputDialog(getShell(), "Clone a Copy", "The project gets a jop-spinalhdl of its own, to change as it needs. Clone it from:", FROM, null);
+		InputDialog from = new InputDialog(getShell(), "Clone a Copy", "The project gets a jop-spinalhdl of its own, to change as it needs. Window > Preferences > JOP has the address offered here. Clone it from:", JopCommand.cloneFrom(), null);
 		if (from.open() != Window.OK) return;
 		Path to = ResourcesPlugin.getWorkspace().getRoot().getLocation().toPath().resolve(name()).resolve(COPY);
 		String wrong = null;
