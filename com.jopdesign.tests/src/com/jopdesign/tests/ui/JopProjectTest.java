@@ -1,6 +1,7 @@
 package com.jopdesign.tests.ui;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
@@ -232,18 +233,33 @@ public class JopProjectTest {
 		java.nio.file.Path before = JopNature.platform(project());
 		openPage();
 		assertEquals("the page shows what is there", PRESET, bot.tree(1).selection().get(0, 0));
-		bot.textWithLabel("Changed in it:").setText("stack=512");
+		bot.tabItem("Settings").activate();
+		var table = bot.table();
+		int clock = table.indexOf("Clock, MHz"), stack = table.indexOf("Stack on the chip, words"), l2 = table.indexOf("L2 cache, sets");
+		table.select(l2);
+		assertFalse("this design has no L2 cache", bot.comboBox().isEnabled());
+		table.select(clock);
+		bot.comboBox().setText("60");
+		assertEquals("60", table.cell(clock, "Value"));
+		assertEquals("80", table.cell(clock, "The design's"));
+		bot.button("Default").click();
+		assertEquals("80", table.cell(clock, "Value"));
+		assertFalse("nothing to go back from", bot.button("Default").isEnabled());
+		table.select(stack);
+		bot.comboBox().setSelection("1024");
+		assertEquals("1024", table.cell(stack, "Value"));
+		assertTrue("it can go back", bot.button("Default").isEnabled());
 		bot.button("Apply and Close").click();
 		until("jop.toml with it", 30, () -> {
 			try {
-				return new JopToml(JopNature.toml(project()).readString()).list("switches").equals(java.util.List.of("stack=512"));
+				return new JopToml(JopNature.toml(project()).readString()).list("switches").equals(java.util.List.of("stack=1024"));
 			} catch (CoreException e) {
 				return false;
 			}
 		});
 		build();
 		assertEquals("", problems());
-		assertTrue("another design is made", !before.equals(JopNature.platform(project())) && JopNature.platform(project()).toString().endsWith("stack512"));
+		assertTrue("another design is made", !before.equals(JopNature.platform(project())) && JopNature.platform(project()).toString().endsWith("stack1024"));
 	}
 
 	private static void write(IFile f, String text) throws CoreException {

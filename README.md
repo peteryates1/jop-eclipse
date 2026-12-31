@@ -14,7 +14,8 @@ JDK, sbt and, for the simulated design, Verilator.
   a program to begin with, and JOP's library in place of the JRE's: the editor marks what JOP has not.
 - **Building** it makes the design's library and simulators, in most of a minute the first time and
   again only when `jop.toml` or the repository has changed. A mistake in `jop.toml` is a problem at
-  its line. The project's **Properties > JOP** changes the preset, its switches, the program and the ports.
+  its line. The project's **Properties > JOP** changes the preset, the program and the ports, and has a
+  table of settings: what each is, what it can be in this design, and the way back.
 - **A design of its own:** a button there copies the preset's file into the project as `design.toml`,
   for clocks, cores, caches, compute units and devices of one's own.
 - **Run As** and **Debug As > JOP Program** run it *in the simulator* (quick), *on the simulated

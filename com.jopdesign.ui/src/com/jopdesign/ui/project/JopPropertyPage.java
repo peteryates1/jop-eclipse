@@ -2,9 +2,7 @@ package com.jopdesign.ui.project;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 import org.eclipse.core.resources.IFile;
@@ -19,6 +17,8 @@ import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.TabFolder;
+import org.eclipse.swt.widgets.TabItem;
 import org.eclipse.swt.widgets.Text;
 import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.dialogs.PropertyPage;
@@ -32,6 +32,7 @@ import com.jopdesign.core.project.JopToml;
 public class JopPropertyPage extends PropertyPage {
 
 	private PresetTree presets;
+	private SettingsTable settings;
 	private final Map<String, Text> fields = new LinkedHashMap<>();
 	private JopToml toml;
 
@@ -42,14 +43,15 @@ public class JopPropertyPage extends PropertyPage {
 	@Override
 	protected Control createContents(Composite parent) {
 		noDefaultAndApplyButton();
-		Composite c = new Composite(parent, SWT.NONE);
-		GridLayoutFactory.fillDefaults().numColumns(3).applyTo(c);
+		TabFolder tabs = new TabFolder(parent, SWT.NONE);
 		try {
 			toml = new JopToml(file().readString());
 		} catch (CoreException e) {
 			setErrorMessage(e.getStatus().getMessage());
-			return c;
+			return tabs;
 		}
+		IProject project = file().getProject();
+		Composite c = tab(tabs, "Design");
 		Label design = new Label(c, SWT.NONE);
 		GridDataFactory.fillDefaults().grab(true, false).span(2, 1).align(SWT.FILL, SWT.CENTER).applyTo(design);
 		Button own = new Button(c, SWT.PUSH);
@@ -57,11 +59,21 @@ public class JopPropertyPage extends PropertyPage {
 		own.addListener(SWT.Selection, e -> own(design, own));
 		shows(design, own);
 		presets = new PresetTree(c, () -> { });
-		setErrorMessage(presets.show(JopCommand.repository(file().getProject()), toml.get("preset")));
-		field(c, "switches", "Changed in it:", "for instance  cores=2  debug=PICO_UART0", String.join(" ", toml.list("switches")));
+		setErrorMessage(presets.show(JopCommand.repository(project), toml.get("preset")));
+		settings = new SettingsTable(tab(tabs, "Settings"), JopNature.platform(project), toml.list("switches"));
+		c = tab(tabs, "Program");
 		field(c, "main", "Program:", "src/Hello.java", toml.get("main"));
 		field(c, "port", "Board's console:", "/dev/ttyACM0", toml.get("port"));
 		field(c, "debug-port", "Debugger's own line:", "only if the design has one", toml.get("debug-port"));
+		return tabs;
+	}
+
+	private static Composite tab(TabFolder tabs, String name) {
+		Composite c = new Composite(tabs, SWT.NONE);
+		GridLayoutFactory.swtDefaults().numColumns(3).applyTo(c);
+		TabItem i = new TabItem(tabs, SWT.NONE);
+		i.setText(name);
+		i.setControl(c);
 		return c;
 	}
 
@@ -103,11 +115,8 @@ public class JopPropertyPage extends PropertyPage {
 			toml.set("design", "");
 			toml.set("preset", presets.selected());
 		}
-		fields.forEach((key, t) -> {
-			String text = t.getText().strip();
-			if (key.equals("switches")) toml.set(key, text.isEmpty() ? List.of() : Arrays.asList(text.split("\\s+")));
-			else toml.set(key, text);
-		});
+		toml.set("switches", settings.switches());
+		fields.forEach((key, t) -> toml.set(key, t.getText().strip()));
 		if (before.equals(toml.toString())) return true;
 		try {
 			// Changing it builds the project, if Eclipse builds automatically.
