@@ -70,7 +70,7 @@ public class JopPropertyPage extends PropertyPage {
 		port(c, "debug-port", "Debugger's own line:", toml.get("debug-port"));
 		new Label(c, SWT.NONE);
 		Label l = new Label(c, SWT.WRAP);
-		l.setText("Choose a port that is connected, or type one. Only a design with debug=<part> has a line for its debugger.");
+		l.setText("Leave them empty, and the board is found; or choose a port that is connected, or type one. Only a design with debug=<part> has a line for its debugger.");
 		GridDataFactory.fillDefaults().grab(true, false).span(2, 1).hint(300, SWT.DEFAULT).applyTo(l);
 		return tabs;
 	}
