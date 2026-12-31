@@ -51,6 +51,7 @@ import org.junit.runner.RunWith;
 import org.junit.runners.MethodSorters;
 
 import com.jopdesign.core.project.JopCommand;
+import com.jopdesign.core.project.JopLibrary;
 import com.jopdesign.core.project.JopNature;
 import com.jopdesign.core.project.JopToml;
 import com.jopdesign.microcode.debug.MicrocodeDebugTarget;
@@ -148,6 +149,25 @@ public class JopProjectTest {
 		}
 		build();
 		assertEquals("", problems());
+	}
+
+	/** As Eclipse has it when it starts with a workspace again: what the library was is known, and it is asked for anew. */
+	@SuppressWarnings("unchecked")
+	@Test
+	public void bb_theLibraryIsThereAfterARestart() throws Exception {
+		var of = JavaCore.create(project());
+		var before = JavaCore.getClasspathContainer(JopLibrary.PATH, of);
+		assertTrue(before.getClasspathEntries().length > 0);
+		Class<?> manager = org.eclipse.core.runtime.Platform.getBundle(JavaCore.PLUGIN_ID).loadClass("org.eclipse.jdt.internal.core.JavaModelManager");
+		Object m = manager.getMethod("getJavaModelManager").invoke(null);
+		var now = (java.util.Map<Object, Object>) manager.getField("containers").get(m);
+		var last = (java.util.Map<Object, Object>) manager.getField("previousSessionContainers").get(m);
+		last.put(of, new java.util.HashMap<>(java.util.Map.of(JopLibrary.PATH, before)));
+		now.remove(of);
+		var after = JavaCore.getClasspathContainer(JopLibrary.PATH, of);
+		assertNotNull("it is gone", after);
+		assertEquals(before.getClasspathEntries().length, after.getClasspathEntries().length);
+		assertEquals("JOP library", after.getDescription());
 	}
 
 	@Test
