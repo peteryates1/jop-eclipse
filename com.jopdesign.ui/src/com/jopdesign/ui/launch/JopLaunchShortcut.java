@@ -11,6 +11,7 @@ import org.eclipse.debug.core.ILaunchConfigurationWorkingCopy;
 import org.eclipse.debug.ui.DebugUITools;
 import org.eclipse.debug.ui.ILaunchShortcut;
 import org.eclipse.jface.dialogs.ErrorDialog;
+import org.eclipse.jdt.core.IJavaElement;
 import org.eclipse.jface.viewers.ISelection;
 import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.ui.IEditorPart;
@@ -37,7 +38,14 @@ public abstract class JopLaunchShortcut implements ILaunchShortcut {
 
 	@Override
 	public void launch(ISelection selection, String mode) {
-		if (selection instanceof IStructuredSelection s && !s.isEmpty()) launch(Adapters.adapt(s.getFirstElement(), IResource.class), mode);
+		if (selection instanceof IStructuredSelection s && !s.isEmpty()) launch(resource(s.getFirstElement()), mode);
+	}
+
+	/** Its file, also of a class's main or of a class in a class: Eclipse gives no file for those. */
+	private static IResource resource(Object o) {
+		IResource r = Adapters.adapt(o, IResource.class);
+		IJavaElement e = r == null ? Adapters.adapt(o, IJavaElement.class) : null;
+		return e == null ? r : e.getResource();
 	}
 
 	@Override

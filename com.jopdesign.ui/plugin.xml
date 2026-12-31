@@ -74,60 +74,59 @@
         <launchConfigurationTypeImage id="com.jopdesign.ui.launch.jopMicrocodeImage" configTypeID="com.jopdesign.ui.launch.jopMicrocode" icon="icons/jop-microcode.png"/>
         <launchConfigurationTypeImage id="com.jopdesign.ui.launch.microcodeDebugImage" configTypeID="com.jopdesign.ui.launch.microcodeDebug" icon="icons/jop-microcode.png"/>
     </extension>
+    <!-- One thing of a JOP project: a file or a folder; or, wherever Java's own Run As is offered, a class or its main,
+         which has no file of its own. -->
+    <extension point="org.eclipse.core.expressions.definitions">
+        <definition id="com.jopdesign.ui.inJopProject">
+            <with variable="selection">
+                <count value="1"/>
+                <iterate>
+                    <or>
+                        <adapt type="org.eclipse.core.resources.IResource">
+                            <test property="org.eclipse.core.resources.projectNature" value="com.jopdesign.core.jopNature"/>
+                        </adapt>
+                        <and>
+                            <adapt type="org.eclipse.jdt.core.IJavaElement">
+                                <test property="org.eclipse.jdt.core.isInJavaProjectWithNature" value="com.jopdesign.core.jopNature"/>
+                            </adapt>
+                            <or>
+                                <test property="org.eclipse.jdt.launching.hasMain"/>
+                                <test property="org.eclipse.jdt.launching.isContainer"/>
+                                <test property="org.eclipse.jdt.launching.isPackageFragment"/>
+                                <test property="org.eclipse.jdt.launching.isPackageFragmentRoot"/>
+                            </or>
+                        </and>
+                    </or>
+                </iterate>
+            </with>
+        </definition>
+    </extension>
     <extension point="org.eclipse.debug.ui.launchShortcuts">
         <shortcut id="com.jopdesign.ui.launch.jop.simulator" icon="icons/jop-program.png" label="JOP Program in the Simulator" class="com.jopdesign.ui.launch.JopLaunchShortcut$Simulator" modes="run,debug">
             <contextualLaunch>
                 <enablement>
-                    <with variable="selection">
-                        <count value="1"/>
-                        <iterate>
-                            <adapt type="org.eclipse.core.resources.IResource">
-                                <test property="org.eclipse.core.resources.projectNature" value="com.jopdesign.core.jopNature"/>
-                            </adapt>
-                        </iterate>
-                    </with>
+                    <reference definitionId="com.jopdesign.ui.inJopProject"/>
                 </enablement>
             </contextualLaunch>
         </shortcut>
         <shortcut id="com.jopdesign.ui.launch.jop.design" icon="icons/jop-program.png" label="JOP Program in Hardware Simulation" class="com.jopdesign.ui.launch.JopLaunchShortcut$Design" modes="run,debug">
             <contextualLaunch>
                 <enablement>
-                    <with variable="selection">
-                        <count value="1"/>
-                        <iterate>
-                            <adapt type="org.eclipse.core.resources.IResource">
-                                <test property="org.eclipse.core.resources.projectNature" value="com.jopdesign.core.jopNature"/>
-                            </adapt>
-                        </iterate>
-                    </with>
+                    <reference definitionId="com.jopdesign.ui.inJopProject"/>
                 </enablement>
             </contextualLaunch>
         </shortcut>
         <shortcut id="com.jopdesign.ui.launch.jop.microcode" icon="icons/jop-microcode.png" label="JOP Microcode, from Reset" class="com.jopdesign.ui.launch.JopLaunchShortcut$Microcode" modes="debug">
             <contextualLaunch>
                 <enablement>
-                    <with variable="selection">
-                        <count value="1"/>
-                        <iterate>
-                            <adapt type="org.eclipse.core.resources.IResource">
-                                <test property="org.eclipse.core.resources.projectNature" value="com.jopdesign.core.jopNature"/>
-                            </adapt>
-                        </iterate>
-                    </with>
+                    <reference definitionId="com.jopdesign.ui.inJopProject"/>
                 </enablement>
             </contextualLaunch>
         </shortcut>
         <shortcut id="com.jopdesign.ui.launch.jop.board" icon="icons/jop-program.png" label="JOP Program on the Board" class="com.jopdesign.ui.launch.JopLaunchShortcut$Board" modes="run,debug">
             <contextualLaunch>
                 <enablement>
-                    <with variable="selection">
-                        <count value="1"/>
-                        <iterate>
-                            <adapt type="org.eclipse.core.resources.IResource">
-                                <test property="org.eclipse.core.resources.projectNature" value="com.jopdesign.core.jopNature"/>
-                            </adapt>
-                        </iterate>
-                    </with>
+                    <reference definitionId="com.jopdesign.ui.inJopProject"/>
                 </enablement>
             </contextualLaunch>
         </shortcut>

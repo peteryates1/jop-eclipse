@@ -246,6 +246,44 @@ public class JopProjectTest {
 		debugs(JopLaunch.DESIGN);
 	}
 
+	/** What Run As has for this one: the texts of its entries. */
+	private static java.util.List<String> runAs(org.eclipse.swtbot.swt.finder.widgets.SWTBotTreeItem item) {
+		return item.select().contextMenu("Run As").menuItems();
+	}
+
+	/** Wherever Run As has Java's own entry, it has JOP's: for the project, the file, the class and its main. */
+	@Test
+	public void da_whereverJavaRunsJopDoes() throws Exception {
+		bot.perspectiveById("com.jopdesign.ui.jopPerspective").activate();
+		bot.viewById("org.eclipse.jdt.ui.PackageExplorer").show();
+		var tree = bot.viewById("org.eclipse.jdt.ui.PackageExplorer").bot().tree();
+		var project = tree.getTreeItem(NAME);
+		var file = project.expand().expandNode("src", "(default package)").getNode("Hello.java");
+		var type = file.expand().getNode("Hello");
+		var main = type.expand().getNode("main(String[]) : void");
+		int offered = 0;
+		for (var item : new org.eclipse.swtbot.swt.finder.widgets.SWTBotTreeItem[] { project, file, type, main }) {
+			var has = runAs(item);
+			if (has.stream().noneMatch(e -> e.endsWith("Java Application"))) continue;
+			++offered;
+			for (String on : new String[] { "in the Simulator", "in Hardware Simulation", "on the Board" }) {
+				assertTrue(item.getText() + " has only " + has, has.stream().anyMatch(e -> e.endsWith("JOP Program " + on)));
+			}
+		}
+		assertTrue("Java's own is offered nowhere: this asserts nothing", offered >= 3);
+		// And from main it is this program that runs.
+		// A new one: those that are over can go when it comes.
+		var before = java.util.Set.of(DebugPlugin.getDefault().getLaunchManager().getLaunches());
+		java.util.function.Supplier<java.util.Optional<ILaunch>> fresh = () -> Arrays.stream(DebugPlugin.getDefault().getLaunchManager().getLaunches()).filter(x -> !before.contains(x)).findFirst();
+		String entry = runAs(main).stream().filter(e -> e.endsWith("JOP Program in the Simulator")).findFirst().get();
+		main.select().contextMenu("Run As").menu(entry).click();
+		until("it is launched", 30, () -> fresh.get().isPresent());
+		ILaunch l = fresh.get().get();
+		until("the program's end", 60, l::isTerminated);
+		until("its output in the console", 10, () -> output(l).contains(SAYS));
+		assertEquals("src/Hello.java", l.getLaunchConfiguration().getAttribute(JopLaunch.MAIN, ""));
+	}
+
 	/** Halted at line 4, before the loop, and with Run > Run to Line on to line 8, after it. */
 	private void runsToLine(String on) throws Exception {
 		LinkedBlockingQueue<IJavaThread> stopped = new LinkedBlockingQueue<>();
