@@ -231,6 +231,32 @@ public class JopProjectTest {
 		debugs(JopLaunch.DESIGN);
 	}
 
+	/** A project may have a copy of the repository from before `jop debug --microcode`: debugged as it was then. */
+	@Test
+	public void fa_debugsWithAnOlderRepository() throws Exception {
+		java.nio.file.Path now = JopCommand.repository(), old = java.nio.file.Files.createTempDirectory("jop-older");
+		try (var all = java.nio.file.Files.list(now)) {
+			for (var p : (Iterable<java.nio.file.Path>) all::iterator) if (!p.getFileName().toString().equals("jop")) java.nio.file.Files.createSymbolicLink(old.resolve(p.getFileName()), p);
+		}
+		java.nio.file.Files.writeString(old.resolve("jop"), """
+			#!/bin/sh
+			case "$*" in
+			"platform help") "%1$s/jop" platform help | grep -v -e --microcode ;;
+			*" --microcode "*) echo "jop: what is '--microcode'?" >&2; exit 2 ;;
+			*) exec "%1$s/jop" "$@" ;;
+			esac
+			""".formatted(now));
+		assertTrue(old.resolve("jop").toFile().setExecutable(true));
+		var preferences = org.eclipse.core.runtime.preferences.InstanceScope.INSTANCE.getNode("com.jopdesign.core");
+		String before = preferences.get(JopCommand.REPOSITORY, "");
+		preferences.put(JopCommand.REPOSITORY, old.toString());
+		try {
+			debugs(JopLaunch.DESIGN);
+		} finally {
+			preferences.put(JopCommand.REPOSITORY, before);
+		}
+	}
+
 	private static int word(IStackFrame f, String name) throws Exception {
 		for (IVariable v : f.getVariables()) if (v.getName().equals(name)) return Integer.parseInt(v.getValue().getValueString().replaceFirst(" .*", ""));
 		throw new AssertionError("there is no " + name);

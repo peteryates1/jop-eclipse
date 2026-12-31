@@ -99,6 +99,11 @@ public final class JopCommand {
 		return run(line(project, List.of(args)), project.getLocation().toFile(), monitor);
 	}
 
+	/** Whether the project's jop has this option: the project may have a repository that is older than this plugin. */
+	public static boolean knows(IProject project, String option) throws CoreException {
+		return run(project, null, "platform", "help").contains(option);
+	}
+
 	/** The presets of this repository, which need not be the one in the preferences yet: a board's line, then its presets', indented. */
 	public static List<String> presets(Path repository) throws CoreException {
 		String wrong = wrong(repository);

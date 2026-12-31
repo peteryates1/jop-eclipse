@@ -84,7 +84,7 @@ public class JopLaunch extends LaunchConfigurationDelegate {
 		if (debug && on.equals(BOARD)) args.add("--board");
 		if (debug && on.equals(DESIGN)) args.add("--model");
 		if (on.equals(DESIGN) && !terminal.isBlank()) args.addAll(List.of("--console", terminal));
-		boolean microcode = debug && on.equals(DESIGN);
+		boolean microcode = debug && on.equals(DESIGN) && JopCommand.knows(project, "--microcode");
 		if (microcode) JopNature.link(project);
 		int port = debug ? SocketUtil.findFreePort() : 0, micro = microcode ? SocketUtil.findFreePort() : 0;
 		if (microcode) args.addAll(List.of("--microcode", "" + micro));
