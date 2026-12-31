@@ -18,6 +18,15 @@ import com.jopdesign.core.project.JopCommand;
 @RunWith(SWTBotJunit4ClassRunner.class)
 public class JopPreferencesTest {
 
+	/** jop.toml and design.toml open in Eclipse, and not in whatever the desktop has for them. */
+	@Test
+	public void aTomlFileOpensInEclipse() throws Exception {
+		var editor = org.eclipse.ui.PlatformUI.getWorkbench().getEditorRegistry().getDefaultEditor("jop.toml",
+			org.eclipse.core.runtime.Platform.getContentTypeManager().findContentTypeFor("jop.toml"));
+		org.junit.Assert.assertNotNull("no editor of Eclipse's for it", editor);
+		org.junit.Assert.assertTrue(editor.getId(), editor.isInternal());
+	}
+
 	private static final String MINE = "https://example.org/a-fork/jop-spinalhdl.git";
 	private static final SWTWorkbenchBot bot = new SWTWorkbenchBot();
 

@@ -14,7 +14,7 @@ JDK, sbt and, for the simulated design, Verilator.
   a program to begin with, and JOP's library in place of the JRE's: the editor marks what JOP has not.
 - **Building** it makes the design's library and simulators, in most of a minute the first time and
   again only when `jop.toml` or the repository has changed. A mistake in `jop.toml` is a problem at
-  its line. The project's **Properties > JOP** changes the preset, the program and the ports, and has a
+  its line. The project's **Properties > JOP** changes the preset, the program and the ports (from those connected), and has a
   table of settings, the devices among them: what each is, what it can be in this design, and the way back.
 - **A design of its own:** a button there copies the preset's file into the project as `design.toml`,
   for clocks, cores, caches, compute units and devices of one's own.
@@ -27,6 +27,8 @@ JDK, sbt and, for the simulated design, Verilator.
   code, and what each bytecode does. Breakpoints, steps of a microinstruction (F5, F6) or to the next
   bytecode (F7), the registers, the stack and the microcode's variables. The sources are in the
   project's folder `microcode`, a link to the repository's: a change there is in the next build.
+- **Run > Step into Microcode**, from a Java breakpoint on the simulated design, goes into the microcode of the
+  next bytecode, and **Back to Java** to the bytecode after it. Both are in the Debug view too.
 - **Microcode** (`.asm`, `.mic`, `.inc`) has an editor with highlighting, completion, help and an outline,
   and a small simulator of its own (**Debug As > JOP Microcode Debug**) for files without `#include`
   and without the compute units.

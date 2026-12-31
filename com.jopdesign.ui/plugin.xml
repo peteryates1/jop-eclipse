@@ -47,6 +47,28 @@
     <extension point="org.eclipse.debug.ui.launchConfigurationTabGroups">
         <launchConfigurationTabGroup id="com.jopdesign.ui.launch.jopTabs" type="com.jopdesign.ui.launch.jop" class="com.jopdesign.ui.launch.JopLaunchTabs"/>
     </extension>
+    <!-- From a Java breakpoint into the microcode, and back -->
+    <extension point="org.eclipse.ui.commands">
+        <command id="com.jopdesign.ui.intoMicrocode" name="Step into Microcode" description="From here into the microcode of the next bytecode" categoryId="org.eclipse.debug.ui.category.run"
+            defaultHandler="com.jopdesign.ui.launch.MicrocodeTurn$Into"/>
+        <command id="com.jopdesign.ui.backToJava" name="Back to Java" description="At the bytecode after this one" categoryId="org.eclipse.debug.ui.category.run"
+            defaultHandler="com.jopdesign.ui.launch.MicrocodeTurn$Back"/>
+    </extension>
+    <extension point="org.eclipse.ui.menus">
+        <menuContribution allPopups="false" locationURI="menu:org.eclipse.ui.run?after=stepGroup">
+            <command commandId="com.jopdesign.ui.intoMicrocode" icon="icons/into-microcode.png" style="push"/>
+            <command commandId="com.jopdesign.ui.backToJava" icon="icons/back-to-java.png" style="push"/>
+        </menuContribution>
+        <menuContribution allPopups="false" locationURI="popup:org.eclipse.debug.ui.DebugView?after=stepGroup">
+            <command commandId="com.jopdesign.ui.intoMicrocode" icon="icons/into-microcode.png" style="push"/>
+            <command commandId="com.jopdesign.ui.backToJava" icon="icons/back-to-java.png" style="push"/>
+        </menuContribution>
+        <menuContribution allPopups="false" locationURI="toolbar:org.eclipse.debug.ui.main.toolbar?after=additions">
+            <command commandId="com.jopdesign.ui.intoMicrocode" icon="icons/into-microcode.png" style="push"/>
+            <command commandId="com.jopdesign.ui.backToJava" icon="icons/back-to-java.png" style="push"/>
+        </menuContribution>
+    </extension>
+
     <extension point="org.eclipse.debug.ui.launchConfigurationTypeImages">
         <launchConfigurationTypeImage id="com.jopdesign.ui.launch.jopImage" configTypeID="com.jopdesign.ui.launch.jop" icon="icons/jop-program.png"/>
         <launchConfigurationTypeImage id="com.jopdesign.ui.launch.jopMicrocodeImage" configTypeID="com.jopdesign.ui.launch.jopMicrocode" icon="icons/jop-microcode.png"/>
@@ -113,6 +135,8 @@
 
     <!-- Content type for .jop files (text format, // line comments) -->
     <extension point="org.eclipse.core.contenttype.contentTypes">
+        <!-- jop.toml and design.toml: text, or they would open outside of Eclipse. An add-on with colours for TOML still has its say. -->
+        <content-type id="com.jopdesign.ui.toml" name="TOML" base-type="org.eclipse.core.runtime.text" file-extensions="toml" priority="low"/>
         <content-type
             id="com.jopdesign.ui.jopContent"
             name="JOP Application Image"

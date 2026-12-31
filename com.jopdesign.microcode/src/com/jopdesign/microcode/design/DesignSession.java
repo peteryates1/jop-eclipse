@@ -40,7 +40,7 @@ public final class DesignSession {
 			try {
 				for (String l; (l = in.readLine()) != null && !l.equals("end");) {
 					String[] f = l.split("\t", -1);
-					if (f[0].equals("stop")) stops.accept(f); else answers.add(f);
+					if (f[0].equals("stop") || f[0].equals("java")) stops.accept(f); else answers.add(f);
 				}
 			} catch (IOException e) {
 				// Its end as well.

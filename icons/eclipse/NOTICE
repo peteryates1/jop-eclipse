@@ -1,11 +1,12 @@
 The images in this folder are Eclipse's own, unchanged, from Eclipse 2025-12:
 
   prj_obj, newprj_wiz   org.eclipse.ui.ide
-  run_exc, debug_exc    org.eclipse.debug.ui
+  run_exc, debug_exc,   org.eclipse.debug.ui
+  stepinto_co, stepreturn_co
   file_obj              org.eclipse.ui.editors
 
 Copyright (c) Eclipse contributors. They are made available under the Eclipse Public
 License 2.0, https://www.eclipse.org/legal/epl-2.0, and so are the images made from them
 by ../make-icons.py, which adds the circuit board: jop-project, jop-program,
-jop-microcode, jop-image, jop-banner and microcode-file. The rest of this repository,
+jop-microcode, jop-image, jop-banner, into-microcode, back-to-java and microcode-file. The rest of this repository,
 with the board itself, is under the GNU General Public License, version 3 or later.

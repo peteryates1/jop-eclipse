@@ -34,6 +34,11 @@ import com.jopdesign.microcode.debug.MicrocodeLineBreakpoint;
  * The microcode of a project's design, simulated, as Eclipse's debugger has it: a target
  * with one thread, the core, with one frame, the microinstruction it is at. Step over and
  * step into are one microinstruction, step return goes to the next bytecode.
+ *
+ * BESIDE A JAVA DEBUGGER (`jop debug --microcode`) it is of the same launch, and the two take
+ * turns: `enter` goes from a halted Java thread into its next bytecode, `leave` back to the
+ * bytecode after this one. Java's thread runs meanwhile, for Eclipse, and nothing is asked
+ * of it: while the design's clock stands still it could not answer.
  */
 public final class DesignTarget extends DebugElement implements IDebugTarget, IBreakpointListener {
 
@@ -42,6 +47,9 @@ public final class DesignTarget extends DebugElement implements IDebugTarget, IB
 	private final IProject project;
 	private final DesignSession session;
 	private final Core core = new Core();
+	private final boolean beside;
+	/** The Java thread it was entered from. */
+	private volatile IThread from;
 	private volatile boolean ended, suspended;
 	private int why = DebugEvent.UNSPECIFIED;
 	/** The last stop: stop why label file line address A B SP VP AR jpc operand cycle. */
@@ -49,8 +57,9 @@ public final class DesignTarget extends DebugElement implements IDebugTarget, IB
 	/** What each variable was the time before, to show what has changed. */
 	private Map<String, String> before = new HashMap<>(), latest = new HashMap<>();
 
-	public DesignTarget(ILaunch launch, IProcess process, IProject project, DesignSession session) throws IOException {
+	public DesignTarget(ILaunch launch, IProcess process, IProject project, DesignSession session, boolean beside) throws IOException {
 		super(null);
+		this.beside = beside;
 		this.launch = launch;
 		this.process = process;
 		this.project = project;
@@ -59,6 +68,56 @@ public final class DesignTarget extends DebugElement implements IDebugTarget, IB
 		fireCreationEvent();
 		DebugPlugin.getDefault().getBreakpointManager().addBreakpointListener(this);
 		session.listen(this::stopped);
+		if (beside) breakpoints(() -> { });
+	}
+
+	/** Those there are already; not on the session's thread, which has to hear the answers. */
+	private void breakpoints(Runnable then) {
+		new Thread(() -> {
+			for (IBreakpoint b : DebugPlugin.getDefault().getBreakpointManager().getBreakpoints(getModelIdentifier())) breakpointAdded(b);
+			then.run();
+		}, "JOP microcode breakpoints").start();
+	}
+
+	// ---- to and from Java ----
+
+	public boolean isBeside() {
+		return beside && !ended;
+	}
+
+	/** From this thread of Java's, which is halted, into the microcode of its next bytecode. */
+	public void enter(IThread java) throws DebugException {
+		String name = java.getName().replaceFirst(".*\\[(.*)\\].*", "$1");
+		ask("in " + (name.startsWith("core ") ? name.substring(5) : "0"));
+		from = java;
+		why = DebugEvent.STEP_INTO;
+		java.resume();
+	}
+
+	/** Back to Java, at the bytecode after this one. */
+	public void leave() throws DebugException {
+		runs("out", DebugEvent.STEP_RETURN);
+	}
+
+	private void toJava(boolean asks) {
+		now = null;
+		suspended = false;
+		core.fireChangeEvent(DebugEvent.STATE);
+		if (!asks) return;
+		// It is halted, and has to be asked before Eclipse knows of it.
+		new Thread(() -> {
+			try {
+				for (IDebugTarget t : launch.getDebugTargets()) {
+					if (t == this) continue;
+					for (IThread j : t.getThreads()) if (from == null || from == j) {
+						if (!j.isSuspended()) j.suspend();
+						return;
+					}
+				}
+			} catch (DebugException e) {
+				DebugPlugin.log(e);
+			}
+		}, "JOP back to Java").start();
 	}
 
 	/** On the session's thread, which must not wait for its own answers. */
@@ -71,18 +130,20 @@ public final class DesignTarget extends DebugElement implements IDebugTarget, IB
 			fireTerminateEvent();
 			return;
 		}
-		boolean first = now == null;
+		if (f[0].equals("java")) {
+			toJava(f[1].equals("asks"));
+			return;
+		}
+		boolean first = now == null && !beside;
 		now = f;
 		before = latest;
 		latest = new HashMap<>();
 		if (first) {
-			Thread t = new Thread(() -> {
-				for (IBreakpoint b : DebugPlugin.getDefault().getBreakpointManager().getBreakpoints(getModelIdentifier())) breakpointAdded(b);
+			breakpoints(() -> {
 				suspended = true;
 				core.fireCreationEvent();
 				core.fireSuspendEvent(DebugEvent.CLIENT_REQUEST);
-			}, "JOP microcode breakpoints");
-			t.start();
+			});
 			return;
 		}
 		suspended = true;
@@ -129,7 +190,8 @@ public final class DesignTarget extends DebugElement implements IDebugTarget, IB
 
 		@Override
 		public String getName() {
-			return isSuspended() ? "Core 0, cycle " + now[13] : "Core 0";
+			String[] f = now;
+			return isSuspended() && f != null ? "Core 0, cycle " + f[13] : beside && f == null ? "Core 0, in Java" : "Core 0";
 		}
 
 		@Override
@@ -387,8 +449,8 @@ public final class DesignTarget extends DebugElement implements IDebugTarget, IB
 
 	@Override public String getName() { return "JOP's microcode, of " + project.getName(); }
 	@Override public IProcess getProcess() { return process; }
-	@Override public IThread[] getThreads() { return ended || now == null ? new IThread[0] : new IThread[] { core }; }
-	@Override public boolean hasThreads() { return !ended && now != null; }
+	@Override public IThread[] getThreads() { return ended || now == null && !beside ? new IThread[0] : new IThread[] { core }; }
+	@Override public boolean hasThreads() { return !ended && (now != null || beside); }
 	@Override public IDebugTarget getDebugTarget() { return this; }
 	@Override public ILaunch getLaunch() { return launch; }
 	@Override public String getModelIdentifier() { return MicrocodeDebugTarget.MODEL_ID; }

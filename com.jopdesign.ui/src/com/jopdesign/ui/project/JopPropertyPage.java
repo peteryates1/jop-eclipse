@@ -2,6 +2,7 @@ package com.jopdesign.ui.project;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -14,6 +15,7 @@ import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.layout.GridLayoutFactory;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Button;
+import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
@@ -34,6 +36,7 @@ public class JopPropertyPage extends PropertyPage {
 	private PresetTree presets;
 	private SettingsTable settings;
 	private final Map<String, Text> fields = new LinkedHashMap<>();
+	private final Map<String, Combo> ports = new LinkedHashMap<>();
 	private JopToml toml;
 
 	private IFile file() {
@@ -63,8 +66,12 @@ public class JopPropertyPage extends PropertyPage {
 		settings = new SettingsTable(tab(tabs, "Settings"), JopNature.platform(project), toml.list("switches"));
 		c = tab(tabs, "Program");
 		field(c, "main", "Program:", "src/Hello.java", toml.get("main"));
-		field(c, "port", "Board's console:", "/dev/ttyACM0", toml.get("port"));
-		field(c, "debug-port", "Debugger's own line:", "only if the design has one", toml.get("debug-port"));
+		port(c, "port", "Board's console:", toml.get("port"));
+		port(c, "debug-port", "Debugger's own line:", toml.get("debug-port"));
+		new Label(c, SWT.NONE);
+		Label l = new Label(c, SWT.WRAP);
+		l.setText("Choose a port that is connected, or type one. Only a design with debug=<part> has a line for its debugger.");
+		GridDataFactory.fillDefaults().grab(true, false).span(2, 1).hint(300, SWT.DEFAULT).applyTo(l);
 		return tabs;
 	}
 
@@ -107,6 +114,23 @@ public class JopPropertyPage extends PropertyPage {
 		fields.put(key, t);
 	}
 
+	private void port(Composite c, String key, String label, String value) {
+		new Label(c, SWT.NONE).setText(label);
+		Combo ports = new Combo(c, SWT.DROP_DOWN);
+		ports.setItems(SerialPorts.connected().keySet().toArray(String[]::new));
+		ports.setText(SerialPorts.shown(value));
+		// One plugged in while the page is open.
+		ports.addListener(SWT.FocusIn, e -> {
+			String[] now = SerialPorts.connected().keySet().toArray(String[]::new);
+			if (Arrays.equals(now, ports.getItems())) return;
+			String typed = ports.getText();
+			ports.setItems(now);
+			ports.setText(typed);
+		});
+		GridDataFactory.fillDefaults().grab(true, false).span(2, 1).hint(300, SWT.DEFAULT).applyTo(ports);
+		this.ports.put(key, ports);
+	}
+
 	@Override
 	public boolean performOk() {
 		if (toml == null || fields.isEmpty()) return true;
@@ -117,6 +141,7 @@ public class JopPropertyPage extends PropertyPage {
 		}
 		toml.set("switches", settings.switches());
 		fields.forEach((key, t) -> toml.set(key, t.getText().strip()));
+		ports.forEach((key, p) -> toml.set(key, SerialPorts.port(p.getText().strip())));
 		if (before.equals(toml.toString())) return true;
 		try {
 			// Changing it builds the project, if Eclipse builds automatically.

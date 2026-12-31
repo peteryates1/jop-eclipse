@@ -17,6 +17,9 @@ import org.eclipse.debug.core.ILaunchConfiguration;
 import org.eclipse.debug.core.ILaunchManager;
 import org.eclipse.debug.core.model.IProcess;
 import org.eclipse.debug.core.model.LaunchConfigurationDelegate;
+import org.eclipse.debug.core.sourcelookup.ISourceContainer;
+import org.eclipse.debug.core.sourcelookup.ISourceLookupDirector;
+import org.eclipse.debug.core.sourcelookup.ISourceLookupParticipant;
 import org.eclipse.jdt.launching.IJavaLaunchConfigurationConstants;
 import org.eclipse.jdt.launching.IVMConnector;
 import org.eclipse.jdt.launching.JavaRuntime;
@@ -25,6 +28,7 @@ import org.eclipse.jdt.launching.SocketUtil;
 import com.jopdesign.core.project.JopBuilder;
 import com.jopdesign.core.project.JopCommand;
 import com.jopdesign.core.project.JopNature;
+import com.jopdesign.microcode.design.DesignTarget;
 
 /**
  * Runs or debugs a JOP project's program by its `jop`. Debugging takes two: jop debug, which
@@ -80,10 +84,34 @@ public class JopLaunch extends LaunchConfigurationDelegate {
 		if (debug && on.equals(BOARD)) args.add("--board");
 		if (debug && on.equals(DESIGN)) args.add("--model");
 		if (on.equals(DESIGN) && !terminal.isBlank()) args.addAll(List.of("--console", terminal));
-		int port = debug ? SocketUtil.findFreePort() : 0;
+		boolean microcode = debug && on.equals(DESIGN);
+		if (microcode) JopNature.link(project);
+		int port = debug ? SocketUtil.findFreePort() : 0, micro = microcode ? SocketUtil.findFreePort() : 0;
+		if (microcode) args.addAll(List.of("--microcode", "" + micro));
 		if (debug) args.addAll(List.of("--listen", "" + port));
 		IProcess process = start(project, args, c, launch);
 		if (debug) attach(launch, process, port, monitor);
+		if (microcode && !process.isTerminated()) {
+			// So that a frame of the microcode's finds its source, beside Java's.
+			if (launch.getSourceLocator() instanceof ISourceLookupDirector d) d.addParticipants(new ISourceLookupParticipant[] { new MicrocodeSources() });
+			JopMicrocodeLaunch.look(launch, process, project, micro, true, monitor);
+		}
+	}
+
+	private static final class MicrocodeSources implements ISourceLookupParticipant {
+		@Override public void init(ISourceLookupDirector d) { }
+		@Override public void dispose() { }
+		@Override public void sourceContainersChanged(ISourceLookupDirector d) { }
+
+		@Override
+		public String getSourceName(Object of) {
+			return of instanceof DesignTarget.Frame f ? f.getSource().getName() : null;
+		}
+
+		@Override
+		public Object[] findSourceElements(Object of) {
+			return of instanceof DesignTarget.Frame f ? new Object[] { f.getSource() } : new Object[0];
+		}
 	}
 
 	static IProcess start(IProject project, List<String> args, ILaunchConfiguration c, ILaunch launch) throws CoreException {

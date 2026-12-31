@@ -41,11 +41,16 @@ public class JopMicrocodeLaunch extends JopLaunch {
 		args.addAll(List.of("--listen", "" + port));
 		launch.setSourceLocator(new Sources());
 		IProcess process = start(project, args, c, launch);
+		look(launch, process, project, port, false, monitor);
+	}
+
+	/** Shows the microcode of whoever listens there, once it does. */
+	static void look(ILaunch launch, IProcess process, IProject project, int port, boolean beside, IProgressMonitor monitor) throws CoreException {
 		monitor.subTask("Waiting for the design");
 		// What it says meanwhile, or why it ended, is in the console.
 		while (!process.isTerminated()) {
 			try {
-				new DesignTarget(launch, process, project, new DesignSession(port));
+				new DesignTarget(launch, process, project, new DesignSession(port), beside);
 				return;
 			} catch (IOException notYet) {
 				if (monitor.isCanceled()) {

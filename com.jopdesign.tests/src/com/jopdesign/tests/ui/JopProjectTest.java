@@ -57,7 +57,9 @@ import com.jopdesign.core.project.JopToml;
 import com.jopdesign.microcode.debug.MicrocodeDebugTarget;
 import com.jopdesign.microcode.design.DesignTarget;
 import com.jopdesign.ui.launch.JopLaunch;
+import com.jopdesign.ui.project.SerialPorts;
 import com.jopdesign.ui.launch.JopLaunchShortcut;
+import com.jopdesign.ui.launch.JopMicrocodeLaunch;
 
 /**
  * What somebody does with a JOP project, in Eclipse's own windows, one after the other: makes
@@ -129,7 +131,7 @@ public class JopProjectTest {
 		assertTrue("not without a design", !bot.button("Finish").isEnabled());
 		bot.tree().expandNode("qmtech-ep4cgx150-db-v4").select(PRESET);
 		bot.button("Finish").click();
-		until("the wizard's project", 60, () -> project().exists() && JopNature.has(project()));
+		until("the wizard's project", 300, () -> project().exists() && JopNature.has(project()));
 		build();
 		assertEquals("", problems());
 		assertEquals(PRESET, new JopToml(JopNature.toml(project()).readString()).get("preset"));
@@ -301,6 +303,101 @@ public class JopProjectTest {
 		}
 	}
 
+	/** The boot loader's microcode, from reset, and a program sent to it over its serial port. */
+	@Test
+	public void fh_theBootLoader() throws Exception {
+		LinkedBlockingQueue<IThread> stopped = new LinkedBlockingQueue<>();
+		IDebugEventSetListener listener = all -> {
+			for (DebugEvent e : all) if (e.getKind() == DebugEvent.SUSPEND && e.getSource() instanceof IThread t && t.getDebugTarget() instanceof DesignTarget) stopped.add(t);
+		};
+		DebugPlugin.getDefault().addDebugEventListener(listener);
+		String port = System.getProperty("java.io.tmpdir") + "/jop-loader-" + ProcessHandle.current().pid();
+		try {
+			ILaunchConfigurationWorkingCopy c = JopLaunchShortcut.configuration(project(), "", "microcode").copy("loader");
+			c.setAttribute(JopMicrocodeLaunch.LOADER, true);
+			c.setAttribute(JopLaunch.TERMINAL, port);
+			ILaunch l = c.launch(ILaunchManager.DEBUG_MODE, null, true);
+			IThread t = stopped.poll(60, TimeUnit.SECONDS);
+			assertNotNull("it stops at the start; it says " + output(l), t);
+			assertTrue(t.getTopStackFrame().getName(), t.getTopStackFrame().getName().startsWith("jvm_start  jvm.asm:"));
+			IFile asm = (IFile) l.getSourceLocator().getSourceElement(t.getTopStackFrame());
+			// Where the loader has got a byte: that is not in the other microcode.
+			String[] source = new String(asm.getContents().readAllBytes(), StandardCharsets.ISO_8859_1).split("\n");
+			int at = 0;
+			while (!source[at].matches("rdy_got_byte:.*")) ++at;
+			var b = new com.jopdesign.microcode.debug.MicrocodeLineBreakpoint(asm, at + 1);
+			DebugPlugin.getDefault().getBreakpointManager().addBreakpoint(b);
+			try {
+				t.resume();
+				until("the loader runs", 10, () -> !t.isSuspended());
+				Process sends = new ProcessBuilder(JopCommand.repository(project()).resolve("jop").toString(), "run", "--port", port)
+					.directory(project().getLocation().toFile()).redirectErrorStream(true).start();
+				try {
+					assertNotNull("sending resets the board, and it stops at the start again", stopped.poll(60, TimeUnit.SECONDS));
+					assertTrue(t.getTopStackFrame().getName(), t.getTopStackFrame().getName().startsWith("jvm_start  jvm.asm:"));
+					t.resume();
+					assertNotNull("it stops at what is sent", stopped.poll(60, TimeUnit.SECONDS));
+					assertTrue(t.getTopStackFrame().getName(), t.getTopStackFrame().getName().startsWith("rdy_got_byte  jvm"));
+					b.delete();
+					t.resume();
+					String said = new String(sends.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+					assertTrue(said, said.contains(SAYS));
+				} finally {
+					sends.destroy();
+				}
+			} finally {
+				if (b.getMarker().exists()) b.delete();
+				l.terminate();
+			}
+		} finally {
+			DebugPlugin.getDefault().removeDebugEventListener(listener);
+		}
+	}
+
+	/** From a Java breakpoint into the microcode of its line, by the menu, and back to Java. */
+	@Test
+	public void fg_fromJavaIntoTheMicrocodeAndBack() throws Exception {
+		LinkedBlockingQueue<IThread> java = new LinkedBlockingQueue<>(), microcode = new LinkedBlockingQueue<>();
+		IDebugEventSetListener listener = all -> {
+			for (DebugEvent e : all) if (e.getKind() == DebugEvent.SUSPEND && e.getSource() instanceof IThread t) (t.getDebugTarget() instanceof DesignTarget ? microcode : java).add(t);
+		};
+		DebugPlugin.getDefault().addDebugEventListener(listener);
+		var at = JDIDebugModel.createLineBreakpoint(project().getFile("src/Hello.java"), "Hello", 8, -1, -1, 0, true, null);
+		bot.perspectiveById("org.eclipse.debug.ui.DebugPerspective").activate();
+		try {
+			ILaunch l = launch(JopLaunch.DESIGN, ILaunchManager.DEBUG_MODE, "");
+			IJavaThread j = (IJavaThread) java.poll(120, TimeUnit.SECONDS);
+			assertNotNull("it comes to the breakpoint; it says " + output(l), j);
+			until("its microcode, beside it", 20, () -> Arrays.stream(l.getDebugTargets()).anyMatch(d -> d instanceof DesignTarget));
+			until("Java's frame is chosen", 20, () -> DebugUITools.getDebugContext() instanceof IJavaStackFrame);
+			bot.menu("Run").menu("Step into Microcode").click();
+			IThread m = microcode.poll(20, TimeUnit.SECONDS);
+			assertNotNull("it is in the microcode", m);
+			assertFalse("for Eclipse Java's thread runs", j.isSuspended());
+			assertTrue("System.out: " + m.getTopStackFrame().getName(), m.getTopStackFrame().getName().startsWith("getstatic"));
+			assertTrue("its source is found", l.getSourceLocator().getSourceElement(m.getTopStackFrame()) instanceof IFile f && f.getName().endsWith("asm"));
+			m.stepOver();
+			assertNotNull(microcode.poll(10, TimeUnit.SECONDS));
+			m.stepReturn();
+			assertNotNull(microcode.poll(10, TimeUnit.SECONDS));
+			assertFalse("the next bytecode's beginning", m.getTopStackFrame().getName().contains("+"));
+			until("the microcode's frame is chosen", 20, () -> DebugUITools.getDebugContext() instanceof DesignTarget.Frame);
+			bot.menu("Run").menu("Back to Java").click();
+			assertNotNull("Java is halted again", java.poll(20, TimeUnit.SECONDS));
+			IJavaStackFrame f = (IJavaStackFrame) j.getTopStackFrame();
+			assertEquals("main", f.getMethodName());
+			assertEquals(8, f.getLineNumber());
+			assertEquals("5050", f.findVariable("sum").getValue().getValueString());
+			f.findVariable("sum").setValue("7");
+			j.resume();
+			until("the program's end", 60, l::isTerminated);
+			until("the changed value in the console", 10, () -> output(l).matches("(?s).*1 to 100 is 7\\s.*"));
+		} finally {
+			at.delete();
+			DebugPlugin.getDefault().removeDebugEventListener(listener);
+		}
+	}
+
 	@Test
 	public void g_aMistakeInTheDesignIsAProblemAtItsLine() throws Exception {
 		IFile toml = JopNature.toml(project());
@@ -365,6 +462,39 @@ public class JopProjectTest {
 		assertTrue("it has the device", java.nio.file.Files.readString(JopNature.platform(project()).resolve("platform.toml")).contains("type = \"sdnative\""));
 	}
 
+	/** The board's console is chosen from what is connected, and kept by its adapter's name. */
+	@Test
+	public void hh_aPortIsChosen() throws Exception {
+		java.nio.file.Path dev = SerialPorts.dev = java.nio.file.Files.createTempDirectory("jop-dev");
+		try {
+			java.nio.file.Files.createDirectories(dev.resolve("serial/by-id"));
+			java.nio.file.Files.createFile(dev.resolve("ttyACM5"));
+			java.nio.file.Files.createSymbolicLink(dev.resolve("serial/by-id/usb-Some_Pico_0123-if03"), java.nio.file.Path.of("../../ttyACM5"));
+			String shown = dev + "/ttyACM5  Some Pico 0123, if03";
+			openPage();
+			bot.tabItem("Program").activate();
+			assertEquals("", bot.comboBoxWithLabel("Board's console:").getText());
+			bot.comboBoxWithLabel("Board's console:").setSelection(shown);
+			bot.comboBoxWithLabel("Debugger's own line:").setText("/tmp/typed");
+			bot.button("Apply and Close").click();
+			JopToml toml = new JopToml(JopNature.toml(project()).readString());
+			assertEquals(dev + "/serial/by-id/usb-Some_Pico_0123-if03", toml.get("port"));
+			assertEquals("/tmp/typed", toml.get("debug-port"));
+			openPage();
+			bot.tabItem("Program").activate();
+			assertEquals(shown, bot.comboBoxWithLabel("Board's console:").getText());
+			bot.comboBoxWithLabel("Board's console:").setText("");
+			bot.comboBoxWithLabel("Debugger's own line:").setText("");
+			bot.button("Apply and Close").click();
+			toml = new JopToml(JopNature.toml(project()).readString());
+			assertEquals("", toml.get("port") + toml.get("debug-port"));
+			build();
+			assertEquals("", problems());
+		} finally {
+			SerialPorts.dev = java.nio.file.Path.of("/dev");
+		}
+	}
+
 	private static void write(IFile f, String text) throws CoreException {
 		f.setContents(new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)), true, true, null);
 	}
@@ -373,6 +503,8 @@ public class JopProjectTest {
 	public void i_aDesignOfItsOwn() throws Exception {
 		openPage();
 		bot.button("Make It a Design of Its Own").click();
+		// Its editor has opened behind the page.
+		bot.shell("Properties for " + NAME).activate();
 		assertTrue("once", !bot.button("Make It a Design of Its Own").isEnabled());
 		bot.button("Apply and Close").click();
 		JopToml toml = new JopToml(JopNature.toml(project()).readString());

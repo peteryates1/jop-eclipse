@@ -109,6 +109,8 @@ ICONS = {
     "jop-project": On("prj_obj", badge),
     "jop-program": On("run_exc", badge),
     "jop-microcode": On("debug_exc", badge),
+    "into-microcode": On("stepinto_co", badge),
+    "back-to-java": On("stepreturn_co", badge),
     "microcode-file": On("file_obj", badge),
     "jop-image": On("file_obj", bits, badge),
 }
@@ -116,7 +118,7 @@ small = drawn(7, 7, lambda d: badge(d, 0, 0))
 wide = On("newprj_wiz", lambda d: board(d, d.w - 34, d.h - 34, 2.0))
 
 if __name__ == "__main__":
-    for bundle, names in (("ui", ("jop", "jop-project", "jop-program", "jop-microcode", "jop-image")), ("microcode", ("microcode-file",))):
+    for bundle, names in (("ui", ("jop", "jop-project", "jop-program", "jop-microcode", "jop-image", "into-microcode", "back-to-java")), ("microcode", ("microcode-file",))):
         to = os.path.join(HERE, f"../com.jopdesign.{bundle}/icons")
         os.makedirs(to, exist_ok=True)
         for n in names:
