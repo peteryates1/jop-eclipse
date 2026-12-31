@@ -12,9 +12,9 @@ import java.util.List;
 public final class JopSettings {
 
 	public static final String FILE = "settings.tsv";
-	private static final String YES = "yes", NO = "no", BYTECODES = "bc";
+	private static final String YES = "yes";
 
-	/** Its switch's name, or bc:float for the part of bc= that is about float. */
+	/** Its switch's name, or bc:float and with:eth for the part of bc= and with= that is about that. */
 	public record Setting(String key, String label, String usual, boolean free, List<String> choices, String help, String why) { }
 
 	private final List<Setting> all = new ArrayList<>();
@@ -45,26 +45,31 @@ public final class JopSettings {
 		return -1;
 	}
 
-	private static boolean bytecodes(Setting s) {
-		return s.key.equals(BYTECODES) || s.key.startsWith(BYTECODES + ":");
+	/** Whether its switch is of parts, <what>:<how>,..., that several settings share. */
+	private boolean parts(Setting s) {
+		return s.key.contains(":") || all.stream().anyMatch(x -> x.key.startsWith(s.key + ":"));
 	}
 
-	/** Whether this part of bc= is this setting's: a kind has one of its own, and the others share one. */
-	private boolean of(Setting s, String pair) {
-		String kind = BYTECODES + ":" + pair.replaceFirst(":.*", "");
-		return s.key.equals(BYTECODES) ? all.stream().noneMatch(x -> x.key.equals(kind)) : s.key.equals(kind);
+	private static String shared(Setting s) {
+		return s.key.replaceFirst(":.*", "");
 	}
 
-	private List<String> pairs() {
-		int i = at(BYTECODES);
-		return i < 0 ? List.of() : Arrays.stream(switches.get(i).substring(BYTECODES.length() + 1).split(",")).filter(p -> !p.isBlank()).toList();
+	/** Whether this part is this setting's: bc:float has its own, and bc those that no other has. */
+	private boolean of(Setting s, String part) {
+		String key = shared(s) + ":" + part.replaceFirst(":.*", "");
+		return s.key.contains(":") ? s.key.equals(key) : all.stream().noneMatch(x -> x.key.equals(key));
+	}
+
+	private List<String> partsOf(Setting s) {
+		int i = at(shared(s));
+		return i < 0 ? List.of() : Arrays.stream(switches.get(i).replaceFirst("[^=]*=", "").split(",")).filter(p -> !p.isBlank()).toList();
 	}
 
 	/** What its switch says, or null. */
 	private String said(Setting s) {
-		if (bytecodes(s)) {
-			String mine = String.join(",", pairs().stream().filter(p -> of(s, p)).toList());
-			return mine.isEmpty() ? null : s.key.equals(BYTECODES) ? mine : mine.replaceFirst(".*:", "");
+		if (parts(s)) {
+			String mine = String.join(",", partsOf(s).stream().filter(p -> of(s, p)).toList());
+			return mine.isEmpty() ? null : s.key.contains(":") ? mine.replaceFirst(".*:", "") : mine;
 		}
 		int i = at(s.key);
 		return i < 0 ? null : switches.get(i).contains("=") ? switches.get(i).replaceFirst("[^=]*=", "") : YES;
@@ -81,11 +86,11 @@ public final class JopSettings {
 	/** The usual value is what there is without a switch. */
 	public void set(Setting s, String value) {
 		String v = value.strip();
-		String now = v.isEmpty() || v.equals(s.usual) || v.equals(NO) ? null : v;
-		if (bytecodes(s)) {
-			List<String> pairs = new ArrayList<>(pairs().stream().filter(p -> !of(s, p)).toList());
-			if (now != null) pairs.add(s.key.equals(BYTECODES) ? now : s.key.substring(BYTECODES.length() + 1) + ":" + now);
-			put(BYTECODES, pairs.isEmpty() ? null : BYTECODES + "=" + String.join(",", pairs));
+		String now = v.isEmpty() || v.equals(s.usual) ? null : v;
+		if (parts(s)) {
+			List<String> parts = new ArrayList<>(partsOf(s).stream().filter(p -> !of(s, p)).toList());
+			if (now != null) parts.add(s.key.contains(":") ? s.key.replaceFirst(".*:", "") + ":" + now : now);
+			put(shared(s), parts.isEmpty() ? null : shared(s) + "=" + String.join(",", parts));
 		} else put(s.key, now == null ? null : now.equals(YES) ? s.key : s.key + "=" + now);
 	}
 

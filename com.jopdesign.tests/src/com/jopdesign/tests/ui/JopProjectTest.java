@@ -249,17 +249,20 @@ public class JopProjectTest {
 		bot.comboBox().setSelection("1024");
 		assertEquals("1024", table.cell(stack, "Value"));
 		assertTrue("it can go back", bot.button("Default").isEnabled());
+		table.select(table.indexOf("SD card"));
+		bot.comboBox().setSelection("ep4cgx150DbFull");
 		bot.button("Apply and Close").click();
 		until("jop.toml with it", 30, () -> {
 			try {
-				return new JopToml(JopNature.toml(project()).readString()).list("switches").equals(java.util.List.of("stack=1024"));
+				return new JopToml(JopNature.toml(project()).readString()).list("switches").equals(java.util.List.of("stack=1024", "with=sdNative:ep4cgx150DbFull"));
 			} catch (CoreException e) {
 				return false;
 			}
 		});
 		build();
 		assertEquals("", problems());
-		assertTrue("another design is made", !before.equals(JopNature.platform(project())) && JopNature.platform(project()).toString().endsWith("stack1024"));
+		assertTrue("another design is made", !before.equals(JopNature.platform(project())) && JopNature.platform(project()).toString().contains("stack1024"));
+		assertTrue("it has the device", java.nio.file.Files.readString(JopNature.platform(project()).resolve("platform.toml")).contains("type = \"sdnative\""));
 	}
 
 	private static void write(IFile f, String text) throws CoreException {

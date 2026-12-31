@@ -17,6 +17,8 @@ public class JopSettingsTest {
 		"bc:float\tfloat\tjava\tjava\tno\tjava hw\tHow\t",
 		"bc\tSingle ones\tno\tno\tyes\tfmul:hw\tNamed\t",
 		"perf\tCounters\tno\tno\tno\tyes\tFor measurements\t",
+		"with:eth\tEthernet\tfull\tfull\tno\tno full mii\tThe network\t",
+		"with:sd\tSD card\tno\tno\tno\tfull\tA card\t",
 		"mig\tDDR3 speed\tno\tno\tno\t\tThe memory's\thas no MIG");
 
 	private static JopSettings of(String... switches) {
@@ -58,6 +60,20 @@ public class JopSettingsTest {
 		s.back(one(s, "bc:float"));
 		s.back(one(s, "cores"));
 		assertEquals(List.of(), s.switches());
+	}
+
+	@Test
+	public void aDeviceIsTakenOutAndPutIn() {
+		JopSettings s = of("with=other:x");
+		assertEquals("full", s.value(one(s, "with:eth")));
+		s.set(one(s, "with:eth"), "no");
+		s.set(one(s, "with:sd"), "full");
+		assertEquals("one the table has not stays", List.of("with=other:x,eth:no,sd:full"), s.switches());
+		assertEquals("no", s.value(one(s, "with:eth")));
+		assertTrue(s.changed(one(s, "with:eth")));
+		s.set(one(s, "with:sd"), "no");
+		s.back(one(s, "with:eth"));
+		assertEquals(List.of("with=other:x"), s.switches());
 	}
 
 	@Test
