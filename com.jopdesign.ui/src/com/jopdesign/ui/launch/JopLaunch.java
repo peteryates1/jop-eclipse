@@ -70,6 +70,7 @@ public class JopLaunch extends LaunchConfigurationDelegate {
 	@Override
 	public boolean finalLaunchCheck(ILaunchConfiguration c, String mode, IProgressMonitor monitor) throws CoreException {
 		for (IMarker m : project(c).findMarkers(JopBuilder.PROBLEM, true, IResource.DEPTH_INFINITE)) throw JopCommand.failure(m.getAttribute(IMarker.MESSAGE, ""), null);
+		if (c.getAttribute(ON, SIMULATOR).equals(BOARD) && !Fpga.ready(project(c), c, mode, monitor)) return false;
 		return super.finalLaunchCheck(c, mode, monitor);
 	}
 
@@ -116,7 +117,7 @@ public class JopLaunch extends LaunchConfigurationDelegate {
 
 	static IProcess start(IProject project, List<String> args, ILaunchConfiguration c, ILaunch launch) throws CoreException {
 		List<String> line = JopCommand.line(project, args);
-		Process p = DebugPlugin.exec(line.toArray(String[]::new), project.getLocation().toFile(), DebugPlugin.getDefault().getLaunchManager().getEnvironment(c));
+		Process p = DebugPlugin.exec(line.toArray(String[]::new), project.getLocation().toFile(), c == null ? null : DebugPlugin.getDefault().getLaunchManager().getEnvironment(c));
 		return DebugPlugin.newProcess(launch, p, "jop " + String.join(" ", args), Map.of(IProcess.ATTR_CMDLINE, String.join(" ", line)));
 	}
 

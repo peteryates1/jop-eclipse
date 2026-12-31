@@ -53,8 +53,21 @@
             defaultHandler="com.jopdesign.ui.launch.MicrocodeTurn$Into"/>
         <command id="com.jopdesign.ui.backToJava" name="Back to Java" description="At the bytecode after this one" categoryId="org.eclipse.debug.ui.category.run"
             defaultHandler="com.jopdesign.ui.launch.MicrocodeTurn$Back"/>
+        <command id="com.jopdesign.ui.buildFpga" name="Build" description="Builds this project's design with the FPGA maker's tools" categoryId="org.eclipse.debug.ui.category.run"
+            defaultHandler="com.jopdesign.ui.launch.Fpga$Command$Build"/>
+        <command id="com.jopdesign.ui.loadFpga" name="Load into the Board" description="Loads this project's design into the board's FPGA" categoryId="org.eclipse.debug.ui.category.run"
+            defaultHandler="com.jopdesign.ui.launch.Fpga$Command$Load"/>
     </extension>
     <extension point="org.eclipse.ui.menus">
+        <menuContribution allPopups="false" locationURI="popup:org.eclipse.ui.popup.any?after=additions">
+            <menu id="com.jopdesign.ui.fpga" label="JOP FPGA Design" icon="icons/jop.png">
+                <visibleWhen checkEnabled="false">
+                    <reference definitionId="com.jopdesign.ui.inJopProject"/>
+                </visibleWhen>
+                <command commandId="com.jopdesign.ui.buildFpga" style="push"/>
+                <command commandId="com.jopdesign.ui.loadFpga" style="push"/>
+            </menu>
+        </menuContribution>
         <menuContribution allPopups="false" locationURI="menu:org.eclipse.ui.run?after=stepGroup">
             <command commandId="com.jopdesign.ui.intoMicrocode" icon="icons/into-microcode.png" style="push"/>
             <command commandId="com.jopdesign.ui.backToJava" icon="icons/back-to-java.png" style="push"/>

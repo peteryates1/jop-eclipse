@@ -355,6 +355,55 @@ public class JopProjectTest {
 		}
 	}
 
+	/**
+	 * On a board, for a design that nobody has built: it is offered, built, and then the program runs. The
+	 * repository is one whose jop answers for a board, and for tools that take a second.
+	 */
+	@Test
+	public void ka_runOnTheBoardBuildsTheDesign() throws Exception {
+		java.nio.file.Path now = JopCommand.repository(), other = java.nio.file.Files.createTempDirectory("jop-board");
+		try (var all = java.nio.file.Files.list(now)) {
+			for (var p : (Iterable<java.nio.file.Path>) all::iterator) if (!p.getFileName().toString().equals("jop")) java.nio.file.Files.createSymbolicLink(other.resolve(p.getFileName()), p);
+		}
+		java.nio.file.Files.writeString(other.resolve("jop"), """
+			#!/bin/sh
+			built="%2$s/built"
+			case "$1" in
+			fpga) if [ -f "$built" ]; then printf 'built\\tyes\\nboard\\tno\\n'; else printf 'built\\tno\\nboard\\tunknown\\tthis design is not built\\n'; fi ;;
+			bitstream) echo "the tools are at work"; sleep 1; touch "$built" ;;
+			load) echo "loaded into the board" ;;
+			run) if [ -f "$built" ]; then echo "on the board, with its design"; else echo "on what the board has"; fi ;;
+			*) exec "%1$s/jop" "$@" ;;
+			esac
+			""".formatted(now, other));
+		assertTrue(other.resolve("jop").toFile().setExecutable(true));
+		var preferences = org.eclipse.core.runtime.preferences.InstanceScope.INSTANCE.getNode("com.jopdesign.core");
+		String before = preferences.get(JopCommand.REPOSITORY, "");
+		preferences.put(JopCommand.REPOSITORY, other.toString());
+		var launches = DebugPlugin.getDefault().getLaunchManager();
+		java.util.function.Function<String, Boolean> said = what -> Arrays.stream(launches.getLaunches()).anyMatch(l -> output(l).contains(what));
+		try {
+			ILaunchConfigurationWorkingCopy c = JopLaunchShortcut.configuration(project(), "", JopLaunch.BOARD).getWorkingCopy();
+			// As the button does it: beside the window, which has to ask.
+			DebugUITools.launch(c.doSave(), ILaunchManager.RUN_MODE);
+			bot.waitUntil(org.eclipse.swtbot.swt.finder.waits.Conditions.shellIsActive("JOP FPGA Design"), 60000);
+			bot.button("Run on What the Board Has").click();
+			until("it runs as it is", 60, () -> said.apply("on what the board has"));
+			DebugUITools.launch(c.doSave(), ILaunchManager.RUN_MODE);
+			bot.waitUntil(org.eclipse.swtbot.swt.finder.waits.Conditions.shellIsActive("JOP FPGA Design"), 60000);
+			bot.button("Build, Load and Run").click();
+			until("it is built", 60, () -> java.nio.file.Files.exists(other.resolve("built")));
+			until("and then the program runs", 60, () -> said.apply("on the board, with its design"));
+			// By hand, from the project's menu.
+			bot.perspectiveById("com.jopdesign.ui.jopPerspective").activate();
+			var tree = bot.viewById("org.eclipse.jdt.ui.PackageExplorer").bot().tree();
+			tree.getTreeItem(NAME).select().contextMenu("JOP FPGA Design").menu("Load into the Board").click();
+			until("it is loaded", 60, () -> said.apply("loaded into the board"));
+		} finally {
+			preferences.put(JopCommand.REPOSITORY, before);
+		}
+	}
+
 	private static int word(IStackFrame f, String name) throws Exception {
 		for (IVariable v : f.getVariables()) if (v.getName().equals(name)) return Integer.parseInt(v.getValue().getValueString().replaceFirst(" .*", ""));
 		throw new AssertionError("there is no " + name);
