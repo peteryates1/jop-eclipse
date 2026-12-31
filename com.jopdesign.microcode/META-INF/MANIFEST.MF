@@ -18,5 +18,6 @@ Bundle-RequiredExecutionEnvironment: JavaSE-21
 Bundle-ActivationPolicy: lazy
 Export-Package: com.jopdesign.microcode,
  com.jopdesign.microcode.debug,
+ com.jopdesign.microcode.design,
  com.jopdesign.microcode.editor,
  com.jopdesign.microcode.syntax

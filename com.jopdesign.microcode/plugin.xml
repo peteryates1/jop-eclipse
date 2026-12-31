@@ -6,8 +6,7 @@
     <extension point="org.eclipse.ui.editors">
         <editor id="com.jopdesign.microcode.editor"
                 name="JOP Microcode Editor"
-                extensions="asm,mic"
-                icon="icons/microcode.png"
+                extensions="asm,mic,inc"
                 class="com.jopdesign.microcode.editor.MicrocodeEditor"
                 contributorClass="org.eclipse.ui.texteditor.BasicTextEditorActionContributor"
                 default="true">
@@ -19,7 +18,7 @@
         <content-type id="com.jopdesign.microcode.contentType"
                       name="JOP Microcode Assembly"
                       base-type="org.eclipse.core.runtime.text"
-                      file-extensions="asm,mic"
+                      file-extensions="asm,mic,inc"
                       priority="normal">
         </content-type>
     </extension>
@@ -54,11 +53,17 @@
             id="com.jopdesign.microcode.toggleBreakpointFactory"
             class="com.jopdesign.microcode.debug.MicrocodeBreakpointAdapterFactory">
             <enablement>
-                <with variable="part">
-                    <instanceof value="com.jopdesign.microcode.editor.MicrocodeEditor"/>
-                </with>
+                <instanceof value="com.jopdesign.microcode.editor.MicrocodeEditor"/>
             </enablement>
         </toggleTargetFactory>
+    </extension>
+
+    <!-- A double click beside a line -->
+    <extension point="org.eclipse.ui.editorActions">
+        <editorContribution id="com.jopdesign.microcode.rulerDoubleClick" targetID="com.jopdesign.microcode.editor">
+            <action id="com.jopdesign.microcode.rulerToggle" label="Toggle Breakpoint" actionID="RulerDoubleClick"
+                class="org.eclipse.debug.ui.actions.RulerToggleBreakpointActionDelegate"/>
+        </editorContribution>
     </extension>
 
     <!-- Ruler context menu for breakpoint toggling -->

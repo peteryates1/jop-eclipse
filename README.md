@@ -23,7 +23,11 @@ JDK, sbt and, for the simulated design, Verilator.
   Eclipse's own for Java: breakpoints, steps, variables. In **Run Configurations** the simulated
   design's console can be a serial port, `/tmp/jop` for instance, for PuTTY or any other terminal;
   the program begins when the terminal has opened it.
-- **Microcode** (`.asm`, `.mic`) has an editor with highlighting, completion, help and an outline,
+- **Debug As > JOP Microcode, from Reset** is JOP's own microcode on the simulated design: the boot
+  code, and what each bytecode does. Breakpoints, steps of a microinstruction (F5, F6) or to the next
+  bytecode (F7), the registers, the stack and the microcode's variables. The sources are in the
+  project's folder `microcode`, a link to the repository's: a change there is in the next build.
+- **Microcode** (`.asm`, `.mic`, `.inc`) has an editor with highlighting, completion, help and an outline,
   and a small simulator of its own (**Debug As > JOP Microcode Debug**) for files without `#include`
   and without the compute units.
 

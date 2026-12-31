@@ -24,6 +24,9 @@ public abstract class JopLaunchShortcut implements ILaunchShortcut {
 
 	public static class Design extends JopLaunchShortcut { public Design() { super(JopLaunch.DESIGN); } }
 
+	/** Its microcode, from reset. */
+	public static class Microcode extends JopLaunchShortcut { public Microcode() { super("microcode"); } }
+
 	public static class Board extends JopLaunchShortcut { public Board() { super(JopLaunch.BOARD); } }
 
 	private final String on;
@@ -54,7 +57,7 @@ public abstract class JopLaunchShortcut implements ILaunchShortcut {
 	/** The one there is, or a new one. */
 	public static ILaunchConfiguration configuration(IProject project, String main, String on) throws CoreException {
 		var manager = DebugPlugin.getDefault().getLaunchManager();
-		var type = manager.getLaunchConfigurationType(JopLaunch.TYPE);
+		var type = manager.getLaunchConfigurationType(on.equals("microcode") ? JopMicrocodeLaunch.TYPE : JopLaunch.TYPE);
 		for (ILaunchConfiguration c : manager.getLaunchConfigurations(type)) {
 			if (c.getAttribute(JopLaunch.PROJECT, "").equals(project.getName()) && c.getAttribute(JopLaunch.MAIN, "").equals(main) && c.getAttribute(JopLaunch.ON, "").equals(on)) return c;
 		}

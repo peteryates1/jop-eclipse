@@ -1,6 +1,10 @@
 package com.jopdesign.ui.launch;
 
 import org.eclipse.core.resources.IFile;
+import org.eclipse.debug.core.DebugException;
+import org.eclipse.debug.core.model.IDebugTarget;
+import org.eclipse.debug.core.model.IStackFrame;
+import org.eclipse.debug.core.model.IThread;
 import org.eclipse.debug.core.model.ILineBreakpoint;
 import org.eclipse.debug.core.model.IValue;
 import org.eclipse.debug.ui.IDebugModelPresentation;
@@ -10,10 +14,7 @@ import org.eclipse.swt.graphics.Image;
 import org.eclipse.ui.IEditorInput;
 import org.eclipse.ui.part.FileEditorInput;
 
-import com.jopdesign.microcode.debug.MicrocodeDebugTarget;
 import com.jopdesign.microcode.debug.MicrocodeLineBreakpoint;
-import com.jopdesign.microcode.debug.MicrocodeStackFrame;
-import com.jopdesign.microcode.debug.MicrocodeThread;
 import com.jopdesign.microcode.editor.MicrocodeEditor;
 
 /**
@@ -23,18 +24,16 @@ public class MicrocodeDebugModelPresentation extends LabelProvider implements ID
 
 	@Override
 	public String getText(Object element) {
-		if (element instanceof MicrocodeDebugTarget target) {
-			return target.getName();
-		}
-		if (element instanceof MicrocodeThread thread) {
-			return thread.getName();
-		}
-		if (element instanceof MicrocodeStackFrame frame) {
-			return frame.getName();
+		try {
+			if (element instanceof IDebugTarget target) return target.getName();
+			if (element instanceof IThread thread) return thread.getName();
+			if (element instanceof IStackFrame frame) return frame.getName();
+		} catch (DebugException e) {
+			return "?";
 		}
 		if (element instanceof MicrocodeLineBreakpoint bp) {
 			try {
-				return "Microcode Breakpoint [line: " + bp.getLineNumber() + "]";
+				return bp.getMarker().getResource().getName() + " [line: " + bp.getLineNumber() + "]";
 			} catch (Exception e) {
 				return "Microcode Breakpoint";
 			}
@@ -65,7 +64,7 @@ public class MicrocodeDebugModelPresentation extends LabelProvider implements ID
 	public String getEditorId(IEditorInput input, Object element) {
 		if (element instanceof IFile file) {
 			String ext = file.getFileExtension();
-			if ("asm".equals(ext) || "mic".equals(ext)) {
+			if ("asm".equals(ext) || "mic".equals(ext) || "inc".equals(ext)) {
 				return MicrocodeEditor.EDITOR_ID;
 			}
 		}

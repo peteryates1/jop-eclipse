@@ -44,7 +44,7 @@ public class MicrocodeBreakpointAdapter implements IToggleBreakpointsTarget {
 		}
 
 		// Add new breakpoint
-		new MicrocodeLineBreakpoint(resource, lineNumber);
+		DebugPlugin.getDefault().getBreakpointManager().addBreakpoint(new MicrocodeLineBreakpoint(resource, lineNumber));
 	}
 
 	@Override

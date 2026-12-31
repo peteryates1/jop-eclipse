@@ -53,6 +53,10 @@ public class JopPerspectiveFactory implements IPerspectiveFactory {
 		layout.addActionSet("org.eclipse.jdt.ui.JavaActionSet");
 		layout.addActionSet("org.eclipse.jdt.ui.JavaElementCreationActionSet");
 		layout.addActionSet(IPageLayout.ID_NAVIGATE_ACTION_SET);
+		// The Run menu, also where the editor is of microcode.
+		layout.addActionSet("org.eclipse.debug.ui.launchActionSet");
+		layout.addActionSet("org.eclipse.debug.ui.debugActionSet");
+		layout.addActionSet("org.eclipse.debug.ui.breakpointActionSet");
 
 		layout.addPerspectiveShortcut("org.eclipse.jdt.ui.JavaPerspective");
 		layout.addPerspectiveShortcut("org.eclipse.debug.ui.DebugPerspective");

@@ -11,3 +11,4 @@ bin/
 .DS_Store
 .idea/
 /com.jopdesign.tests/screenshots/
+.tycho-consumer-pom.xml

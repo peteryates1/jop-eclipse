@@ -22,11 +22,15 @@ import org.eclipse.core.resources.IncrementalProjectBuilder;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.debug.core.DebugEvent;
+import org.eclipse.debug.core.DebugException;
 import org.eclipse.debug.core.DebugPlugin;
 import org.eclipse.debug.core.IDebugEventSetListener;
 import org.eclipse.debug.core.ILaunch;
 import org.eclipse.debug.core.ILaunchConfigurationWorkingCopy;
 import org.eclipse.debug.core.ILaunchManager;
+import org.eclipse.debug.core.model.IStackFrame;
+import org.eclipse.debug.core.model.IThread;
+import org.eclipse.debug.core.model.IVariable;
 import org.eclipse.debug.ui.DebugUITools;
 import org.eclipse.jdt.core.JavaCore;
 import org.eclipse.jdt.debug.core.IJavaStackFrame;
@@ -36,7 +40,9 @@ import org.eclipse.swtbot.eclipse.finder.SWTWorkbenchBot;
 import org.eclipse.swtbot.swt.finder.junit.SWTBotJunit4ClassRunner;
 import org.eclipse.swtbot.swt.finder.utils.SWTBotPreferences;
 import org.eclipse.swtbot.swt.finder.widgets.SWTBotShell;
+import org.eclipse.ui.PartInitException;
 import org.eclipse.ui.PlatformUI;
+import org.eclipse.ui.ide.IDE;
 import org.eclipse.ui.console.TextConsole;
 import org.junit.BeforeClass;
 import org.junit.FixMethodOrder;
@@ -47,6 +53,8 @@ import org.junit.runners.MethodSorters;
 import com.jopdesign.core.project.JopCommand;
 import com.jopdesign.core.project.JopNature;
 import com.jopdesign.core.project.JopToml;
+import com.jopdesign.microcode.debug.MicrocodeDebugTarget;
+import com.jopdesign.microcode.design.DesignTarget;
 import com.jopdesign.ui.launch.JopLaunch;
 import com.jopdesign.ui.launch.JopLaunchShortcut;
 
@@ -199,6 +207,78 @@ public class JopProjectTest {
 	@Test
 	public void f_debugsOnTheDesign() throws Exception {
 		debugs(JopLaunch.DESIGN);
+	}
+
+	private static int word(IStackFrame f, String name) throws Exception {
+		for (IVariable v : f.getVariables()) if (v.getName().equals(name)) return Integer.parseInt(v.getValue().getValueString().replaceFirst(" .*", ""));
+		throw new AssertionError("there is no " + name);
+	}
+
+	@Test
+	public void ff_itsMicrocode() throws Exception {
+		LinkedBlockingQueue<IThread> stopped = new LinkedBlockingQueue<>();
+		IDebugEventSetListener listener = all -> {
+			for (DebugEvent e : all) if (e.getKind() == DebugEvent.SUSPEND && e.getSource() instanceof IThread t && t.getDebugTarget() instanceof DesignTarget) stopped.add(t);
+		};
+		DebugPlugin.getDefault().addDebugEventListener(listener);
+		try {
+			ILaunch l = JopLaunchShortcut.configuration(project(), "", "microcode").launch(ILaunchManager.DEBUG_MODE, null, true);
+			IThread t = stopped.poll(60, TimeUnit.SECONDS);
+			assertNotNull("it stops at the start; it says " + output(l), t);
+			// From reset on, in the source.
+			assertTrue(t.getTopStackFrame().getName(), t.getTopStackFrame().getName().startsWith("jvm_start  jvm.asm:"));
+			IFile asm = (IFile) l.getSourceLocator().getSourceElement(t.getTopStackFrame());
+			String[] source = new String(asm.getContents().readAllBytes(), StandardCharsets.ISO_8859_1).split("\n");
+			assertEquals("nop", source[t.getTopStackFrame().getLineNumber() - 1].replaceFirst("//.*", "").strip());
+			t.stepOver();
+			assertNotNull(stopped.poll(10, TimeUnit.SECONDS));
+			assertTrue(t.getTopStackFrame().getName(), t.getTopStackFrame().getName().startsWith("jvm_start+1 "));
+			// A breakpoint, in its editor.
+			int iadd = 0;
+			while (!source[iadd].startsWith("iadd:")) ++iadd;
+			PlatformUI.getWorkbench().getDisplay().syncExec(() -> {
+				try {
+					IDE.openEditor(PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage(), asm);
+				} catch (PartInitException e) {
+					throw new IllegalStateException(e);
+				}
+			});
+			bot.perspectiveById("com.jopdesign.ui.jopPerspective").activate();
+			var editor = bot.editorByTitle("jvm.asm");
+			editor.show();
+			editor.toTextEditor().navigateTo(iadd, 0);
+			bot.menu("Run").menu("Toggle Breakpoint").click();
+			var breakpoints = DebugPlugin.getDefault().getBreakpointManager();
+			until("a breakpoint", 10, () -> breakpoints.getBreakpoints(MicrocodeDebugTarget.MODEL_ID).length == 1);
+			t.resume();
+			assertNotNull(stopped.poll(30, TimeUnit.SECONDS));
+			IStackFrame f = t.getTopStackFrame();
+			assertEquals("iadd  jvm.asm:" + (iadd + 1), f.getName());
+			assertEquals("the breakpoint is known by it", 1, t.getBreakpoints().length);
+			// What the bytecode does.
+			int sum = word(f, "A") + word(f, "B");
+			t.stepOver();
+			assertNotNull(stopped.poll(10, TimeUnit.SECONDS));
+			assertEquals(sum, word(t.getTopStackFrame(), "A"));
+			IVariable[] all = t.getTopStackFrame().getVariables();
+			assertTrue("the stack is there", all[all.length - 2].getValue().getVariables().length > 10);
+			assertTrue("and the microcode's own", Arrays.stream(all[all.length - 1].getValue().getVariables()).anyMatch(v -> {
+				try {
+					return v.getName().equals("mp");
+				} catch (DebugException e) {
+					return false;
+				}
+			}));
+			t.stepReturn();
+			assertNotNull(stopped.poll(10, TimeUnit.SECONDS));
+			assertFalse("a bytecode's beginning", t.getTopStackFrame().getName().contains("+"));
+			breakpoints.getBreakpoints(MicrocodeDebugTarget.MODEL_ID)[0].delete();
+			t.resume();
+			until("the program's end", 60, l::isTerminated);
+			until("its output in the console", 10, () -> output(l).contains(SAYS));
+		} finally {
+			DebugPlugin.getDefault().removeDebugEventListener(listener);
+		}
 	}
 
 	@Test

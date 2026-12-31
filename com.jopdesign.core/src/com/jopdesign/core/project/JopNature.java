@@ -10,9 +10,11 @@ import java.util.Properties;
 
 import org.eclipse.core.resources.ICommand;
 import org.eclipse.core.resources.IFile;
+import org.eclipse.core.resources.IFolder;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IProjectDescription;
 import org.eclipse.core.resources.IProjectNature;
+import org.eclipse.core.resources.IResource;
 import org.eclipse.core.runtime.CoreException;
 
 /** A Java project whose programs are for JOP: it has a jop.toml, and a builder that has its design made. */
@@ -62,6 +64,20 @@ public class JopNature implements IProjectNature {
 
 	public static IFile toml(IProject project) {
 		return project.getFile(JopToml.FILE);
+	}
+
+	/** Where the microcode's sources are seen in the project: a link to its repository's. */
+	public static IFolder microcode(IProject project) {
+		return project.getFolder("microcode");
+	}
+
+	/** Makes that link, if it is not there. */
+	public static void link(IProject project) throws CoreException {
+		IFolder at = microcode(project);
+		Path sources = JopCommand.repository(project).resolve("asm/src");
+		if (at.isLinked() && sources.toUri().equals(at.getRawLocationURI())) return;
+		if (at.exists() && !at.isLinked()) throw JopCommand.failure("The project has a folder " + at.getName() + " of its own, where JOP's microcode is to be seen", null);
+		at.createLink(sources.toUri(), IResource.REPLACE, null);
 	}
 
 	/** The project's platform, as `jop make` has left it; null before that. */

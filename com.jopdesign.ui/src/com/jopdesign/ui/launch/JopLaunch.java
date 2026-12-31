@@ -44,7 +44,7 @@ public class JopLaunch extends LaunchConfigurationDelegate {
 	public static final String SIMULATOR = "simulator", DESIGN = "design", BOARD = "board";
 	public static final List<String> WHERE = List.of(SIMULATOR, DESIGN, BOARD);
 
-	private static IProject project(ILaunchConfiguration c) throws CoreException {
+	static IProject project(ILaunchConfiguration c) throws CoreException {
 		String name = c.getAttribute(PROJECT, "");
 		IProject p = name.isBlank() ? null : ResourcesPlugin.getWorkspace().getRoot().getProject(name);
 		if (p == null || !JopNature.has(p)) throw JopCommand.failure(name.isBlank() ? "Which project?" : "There is no open JOP project " + name, null);
@@ -82,10 +82,14 @@ public class JopLaunch extends LaunchConfigurationDelegate {
 		if (on.equals(DESIGN) && !terminal.isBlank()) args.addAll(List.of("--console", terminal));
 		int port = debug ? SocketUtil.findFreePort() : 0;
 		if (debug) args.addAll(List.of("--listen", "" + port));
+		IProcess process = start(project, args, c, launch);
+		if (debug) attach(launch, process, port, monitor);
+	}
+
+	static IProcess start(IProject project, List<String> args, ILaunchConfiguration c, ILaunch launch) throws CoreException {
 		List<String> line = JopCommand.line(project, args);
 		Process p = DebugPlugin.exec(line.toArray(String[]::new), project.getLocation().toFile(), DebugPlugin.getDefault().getLaunchManager().getEnvironment(c));
-		IProcess process = DebugPlugin.newProcess(launch, p, "jop " + String.join(" ", args), Map.of(IProcess.ATTR_CMDLINE, String.join(" ", line)));
-		if (debug) attach(launch, process, port, monitor);
+		return DebugPlugin.newProcess(launch, p, "jop " + String.join(" ", args), Map.of(IProcess.ATTR_CMDLINE, String.join(" ", line)));
 	}
 
 	/** Eclipse's Java debugger, as soon as jop debug listens; what that says meanwhile, or why it ended, is in the console. */

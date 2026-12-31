@@ -23,9 +23,17 @@ import com.jopdesign.core.project.JopNature;
 
 public class JopLaunchTabs extends AbstractLaunchConfigurationTabGroup {
 
+	/** Those of a launch of the microcode, which is on the simulated design and nowhere else. */
+	public static class Microcode extends JopLaunchTabs {
+		@Override
+		public void createTabs(ILaunchConfigurationDialog dialog, String mode) {
+			setTabs(new ILaunchConfigurationTab[] { new Program(true), new EnvironmentTab(), new CommonTab() });
+		}
+	}
+
 	@Override
 	public void createTabs(ILaunchConfigurationDialog dialog, String mode) {
-		setTabs(new ILaunchConfigurationTab[] { new Program(), new SourceLookupTab(), new EnvironmentTab(), new CommonTab() });
+		setTabs(new ILaunchConfigurationTab[] { new Program(false), new SourceLookupTab(), new EnvironmentTab(), new CommonTab() });
 	}
 
 	private static final class Program extends AbstractLaunchConfigurationTab {
@@ -34,6 +42,12 @@ public class JopLaunchTabs extends AbstractLaunchConfigurationTabGroup {
 
 		private Text project, main, terminal;
 		private final Button[] on = new Button[WHERE.length];
+		private Button loader;
+		private final boolean microcode;
+
+		Program(boolean microcode) {
+			this.microcode = microcode;
+		}
 
 		@Override
 		public void createControl(Composite parent) {
@@ -41,7 +55,12 @@ public class JopLaunchTabs extends AbstractLaunchConfigurationTabGroup {
 			GridLayoutFactory.swtDefaults().numColumns(2).applyTo(c);
 			project = text(c, "Project:", "");
 			main = text(c, "Program:", "the one jop.toml names");
-			for (int i = 0; i < on.length; ++i) {
+			if (microcode) {
+				loader = new Button(c, SWT.CHECK);
+				loader.setText("The boot loader, which waits for jop run --port on the serial port below");
+				GridDataFactory.fillDefaults().span(2, 1).applyTo(loader);
+				loader.addListener(SWT.Selection, e -> changed());
+			} else for (int i = 0; i < on.length; ++i) {
 				on[i] = new Button(c, SWT.RADIO);
 				on[i].setText(WHERE[i]);
 				GridDataFactory.fillDefaults().span(2, 1).applyTo(on[i]);
@@ -61,7 +80,8 @@ public class JopLaunchTabs extends AbstractLaunchConfigurationTabGroup {
 		}
 
 		private void changed() {
-			terminal.setEnabled(on[1].getSelection());
+			if (microcode) main.setEnabled(!loader.getSelection());
+			else terminal.setEnabled(on[1].getSelection());
 			updateLaunchConfigurationDialog();
 		}
 
@@ -76,6 +96,11 @@ public class JopLaunchTabs extends AbstractLaunchConfigurationTabGroup {
 				project.setText(c.getAttribute(JopLaunch.PROJECT, ""));
 				main.setText(c.getAttribute(JopLaunch.MAIN, ""));
 				terminal.setText(c.getAttribute(JopLaunch.TERMINAL, ""));
+				if (microcode) {
+					loader.setSelection(c.getAttribute(JopMicrocodeLaunch.LOADER, false));
+					main.setEnabled(!loader.getSelection());
+					return;
+				}
 				int where = Math.max(0, JopLaunch.WHERE.indexOf(c.getAttribute(JopLaunch.ON, JopLaunch.SIMULATOR)));
 				for (int i = 0; i < on.length; ++i) on[i].setSelection(i == where);
 				terminal.setEnabled(where == 1);
@@ -89,7 +114,8 @@ public class JopLaunchTabs extends AbstractLaunchConfigurationTabGroup {
 			c.setAttribute(JopLaunch.PROJECT, project.getText().strip());
 			c.setAttribute(JopLaunch.MAIN, main.getText().strip());
 			c.setAttribute(JopLaunch.TERMINAL, terminal.getText().strip());
-			for (int i = 0; i < on.length; ++i) if (on[i].getSelection()) c.setAttribute(JopLaunch.ON, JopLaunch.WHERE.get(i));
+			if (microcode) c.setAttribute(JopMicrocodeLaunch.LOADER, loader.getSelection());
+			else for (int i = 0; i < on.length; ++i) if (on[i].getSelection()) c.setAttribute(JopLaunch.ON, JopLaunch.WHERE.get(i));
 		}
 
 		@Override
@@ -97,6 +123,10 @@ public class JopLaunchTabs extends AbstractLaunchConfigurationTabGroup {
 			String name = project.getText().strip();
 			boolean good = !name.isEmpty() && ResourcesPlugin.getWorkspace().validateName(name, org.eclipse.core.resources.IResource.PROJECT).isOK()
 				&& JopNature.has(ResourcesPlugin.getWorkspace().getRoot().getProject(name));
+			if (good && microcode && loader.getSelection() && terminal.getText().isBlank()) {
+				setErrorMessage("Which serial port is to be made? jop run sends the program there");
+				return false;
+			}
 			setErrorMessage(good ? null : name.isEmpty() ? "Which project?" : "There is no open JOP project " + name);
 			return good;
 		}
