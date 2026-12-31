@@ -3,15 +3,20 @@
 <plugin>
 
     <extension point="org.eclipse.ui.perspectives">
-        <perspective id="com.jopdesign.ui.jopPerspective" name="JOP" class="com.jopdesign.ui.perspectives.JopPerspectiveFactory"/>
+        <perspective id="com.jopdesign.ui.jopPerspective" name="JOP" icon="icons/jop.png" class="com.jopdesign.ui.perspectives.JopPerspectiveFactory"/>
     </extension>
 
     <extension point="org.eclipse.ui.newWizards">
         <category id="com.jopdesign.ui.new" name="JOP"/>
-        <wizard id="com.jopdesign.ui.newProject" name="JOP Project" category="com.jopdesign.ui.new" project="true"
+        <wizard id="com.jopdesign.ui.newProject" name="JOP Project" icon="icons/jop-project.png" category="com.jopdesign.ui.new" project="true"
                 class="com.jopdesign.ui.wizard.NewJopProjectWizard">
             <description>A Java project whose programs are for JOP</description>
         </wizard>
+    </extension>
+
+    <!-- The board on a project's folder -->
+    <extension point="org.eclipse.ui.ide.projectNatureImages">
+        <image id="com.jopdesign.ui.natureImage" natureId="com.jopdesign.core.jopNature" icon="icons/jop-nature.png"/>
     </extension>
 
     <extension point="org.eclipse.ui.preferencePages">
@@ -42,8 +47,13 @@
     <extension point="org.eclipse.debug.ui.launchConfigurationTabGroups">
         <launchConfigurationTabGroup id="com.jopdesign.ui.launch.jopTabs" type="com.jopdesign.ui.launch.jop" class="com.jopdesign.ui.launch.JopLaunchTabs"/>
     </extension>
+    <extension point="org.eclipse.debug.ui.launchConfigurationTypeImages">
+        <launchConfigurationTypeImage id="com.jopdesign.ui.launch.jopImage" configTypeID="com.jopdesign.ui.launch.jop" icon="icons/jop-program.png"/>
+        <launchConfigurationTypeImage id="com.jopdesign.ui.launch.jopMicrocodeImage" configTypeID="com.jopdesign.ui.launch.jopMicrocode" icon="icons/jop-microcode.png"/>
+        <launchConfigurationTypeImage id="com.jopdesign.ui.launch.microcodeDebugImage" configTypeID="com.jopdesign.ui.launch.microcodeDebug" icon="icons/jop-microcode.png"/>
+    </extension>
     <extension point="org.eclipse.debug.ui.launchShortcuts">
-        <shortcut id="com.jopdesign.ui.launch.jop.simulator" label="JOP Program in the Simulator" class="com.jopdesign.ui.launch.JopLaunchShortcut$Simulator" modes="run,debug">
+        <shortcut id="com.jopdesign.ui.launch.jop.simulator" icon="icons/jop-program.png" label="JOP Program in the Simulator" class="com.jopdesign.ui.launch.JopLaunchShortcut$Simulator" modes="run,debug">
             <contextualLaunch>
                 <enablement>
                     <with variable="selection">
@@ -57,7 +67,7 @@
                 </enablement>
             </contextualLaunch>
         </shortcut>
-        <shortcut id="com.jopdesign.ui.launch.jop.design" label="JOP Program on the Simulated Design" class="com.jopdesign.ui.launch.JopLaunchShortcut$Design" modes="run,debug">
+        <shortcut id="com.jopdesign.ui.launch.jop.design" icon="icons/jop-program.png" label="JOP Program on the Simulated Design" class="com.jopdesign.ui.launch.JopLaunchShortcut$Design" modes="run,debug">
             <contextualLaunch>
                 <enablement>
                     <with variable="selection">
@@ -71,7 +81,7 @@
                 </enablement>
             </contextualLaunch>
         </shortcut>
-        <shortcut id="com.jopdesign.ui.launch.jop.microcode" label="JOP Microcode, from Reset" class="com.jopdesign.ui.launch.JopLaunchShortcut$Microcode" modes="debug">
+        <shortcut id="com.jopdesign.ui.launch.jop.microcode" icon="icons/jop-microcode.png" label="JOP Microcode, from Reset" class="com.jopdesign.ui.launch.JopLaunchShortcut$Microcode" modes="debug">
             <contextualLaunch>
                 <enablement>
                     <with variable="selection">
@@ -85,7 +95,7 @@
                 </enablement>
             </contextualLaunch>
         </shortcut>
-        <shortcut id="com.jopdesign.ui.launch.jop.board" label="JOP Program on the Board" class="com.jopdesign.ui.launch.JopLaunchShortcut$Board" modes="run,debug">
+        <shortcut id="com.jopdesign.ui.launch.jop.board" icon="icons/jop-program.png" label="JOP Program on the Board" class="com.jopdesign.ui.launch.JopLaunchShortcut$Board" modes="run,debug">
             <contextualLaunch>
                 <enablement>
                     <with variable="selection">
@@ -116,6 +126,7 @@
         <editor
             id="com.jopdesign.ui.editors.jopTextEditor"
             name="JOP File Viewer"
+            icon="icons/jop-image.png"
             extensions="jop"
             class="com.jopdesign.ui.editors.JopTextEditor"
             default="true">

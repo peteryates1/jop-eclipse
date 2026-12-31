@@ -17,6 +17,7 @@ import org.eclipse.jdt.core.IClasspathEntry;
 import org.eclipse.jdt.core.IJavaProject;
 import org.eclipse.jdt.core.JavaCore;
 import org.eclipse.jface.dialogs.ErrorDialog;
+import org.eclipse.jface.resource.ResourceLocator;
 import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.jface.wizard.Wizard;
 import org.eclipse.ui.INewWizard;
@@ -56,6 +57,7 @@ public class NewJopProjectWizard extends Wizard implements INewWizard {
 		this.workbench = workbench;
 		setWindowTitle("New JOP Project");
 		setNeedsProgressMonitor(true);
+		ResourceLocator.imageDescriptorFromBundle("com.jopdesign.ui", "icons/jop-banner.png").ifPresent(this::setDefaultPageImageDescriptor);
 	}
 
 	@Override

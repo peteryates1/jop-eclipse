@@ -6,6 +6,7 @@
     <extension point="org.eclipse.ui.editors">
         <editor id="com.jopdesign.microcode.editor"
                 name="JOP Microcode Editor"
+                icon="icons/microcode-file.png"
                 extensions="asm,mic,inc"
                 class="com.jopdesign.microcode.editor.MicrocodeEditor"
                 contributorClass="org.eclipse.ui.texteditor.BasicTextEditorActionContributor"

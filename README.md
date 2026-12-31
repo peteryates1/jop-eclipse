@@ -31,6 +31,12 @@ JDK, sbt and, for the simulated design, Verilator.
   and a small simulator of its own (**Debug As > JOP Microcode Debug**) for files without `#include`
   and without the compute units.
 
+## Icons
+
+`icons/make-icons.py` makes them from Eclipse's own symbols, in `icons/eclipse`, and a circuit board.
+Those symbols, and so the icons with one, are under the Eclipse Public License 2.0
+([which they are](icons/eclipse/NOTICE)); everything else here is under the GPL, version 3 or later.
+
 ## Building
 
 The [guide](https://github.com/peteryates1/jop-spinalhdl/blob/main/docs/getting-started-eclipse.md)
