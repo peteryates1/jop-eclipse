@@ -89,7 +89,7 @@
                 </enablement>
             </contextualLaunch>
         </shortcut>
-        <shortcut id="com.jopdesign.ui.launch.jop.design" icon="icons/jop-program.png" label="JOP Program on the Simulated Design" class="com.jopdesign.ui.launch.JopLaunchShortcut$Design" modes="run,debug">
+        <shortcut id="com.jopdesign.ui.launch.jop.design" icon="icons/jop-program.png" label="JOP Program in Hardware Simulation" class="com.jopdesign.ui.launch.JopLaunchShortcut$Design" modes="run,debug">
             <contextualLaunch>
                 <enablement>
                     <with variable="selection">

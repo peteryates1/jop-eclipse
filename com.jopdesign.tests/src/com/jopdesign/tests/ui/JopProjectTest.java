@@ -153,6 +153,21 @@ public class JopProjectTest {
 		assertEquals("", problems());
 	}
 
+	/** This design has a light for a program, and no network. */
+	@Test
+	public void ba_theEditorKnowsTheDesignsDevices() throws Exception {
+		IFile f = project().getFile("src/Devices.java");
+		f.create(new ByteArrayInputStream("class Devices {\n\tcom.jopdesign.hw.Led light;\n\tcom.jopdesign.hw.EthMac network;\n}\n".getBytes(StandardCharsets.UTF_8)), true, null);
+		try {
+			build();
+			assertEquals("Devices.java:3: com.jopdesign.hw.EthMac cannot be resolved to a type", problems());
+		} finally {
+			f.delete(true, null);
+		}
+		build();
+		assertEquals("", problems());
+	}
+
 	/** As Eclipse has it when it starts with a workspace again: what the library was is known, and it is asked for anew. */
 	@SuppressWarnings("unchecked")
 	@Test
@@ -229,6 +244,51 @@ public class JopProjectTest {
 	@Test
 	public void f_debugsOnTheDesign() throws Exception {
 		debugs(JopLaunch.DESIGN);
+	}
+
+	/** Halted at line 4, before the loop, and with Run > Run to Line on to line 8, after it. */
+	private void runsToLine(String on) throws Exception {
+		LinkedBlockingQueue<IJavaThread> stopped = new LinkedBlockingQueue<>();
+		IDebugEventSetListener listener = all -> {
+			for (DebugEvent e : all) if (e.getKind() == DebugEvent.SUSPEND && e.getSource() instanceof IJavaThread t) stopped.add(t);
+		};
+		DebugPlugin.getDefault().addDebugEventListener(listener);
+		IFile hello = project().getFile("src/Hello.java");
+		var at = JDIDebugModel.createLineBreakpoint(hello, "Hello", 4, -1, -1, 0, true, null);
+		bot.perspectiveById("org.eclipse.debug.ui.DebugPerspective").activate();
+		try {
+			ILaunch l = launch(on, ILaunchManager.DEBUG_MODE, "");
+			IJavaThread t = stopped.poll(120, TimeUnit.SECONDS);
+			assertNotNull("it comes to the breakpoint; it says " + output(l), t);
+			assertEquals(4, t.getTopStackFrame().getLineNumber());
+			until("Java's frame is chosen", 20, () -> DebugUITools.getDebugContext() instanceof IJavaStackFrame);
+			var editor = bot.editorByTitle("Hello.java");
+			editor.show();
+			editor.setFocus();
+			editor.toTextEditor().navigateTo(7, 4);
+			until("Run to Line can be chosen", 10, () -> bot.menu("Run").menu("Run to Line").isEnabled());
+			bot.menu("Run").menu("Run to Line").click();
+			assertNotNull("it comes to the line; it says " + output(l), stopped.poll(20, TimeUnit.SECONDS));
+			assertEquals(8, t.getTopStackFrame().getLineNumber());
+			assertEquals("5050", ((IJavaStackFrame) t.getTopStackFrame()).findVariable("sum").getValue().getValueString());
+			t.resume();
+			until("the program's end", 60, l::isTerminated);
+			until("its output in the console", 10, () -> output(l).contains(SAYS));
+		} finally {
+			at.delete();
+			DebugPlugin.getDefault().removeDebugEventListener(listener);
+			for (ILaunch l : DebugPlugin.getDefault().getLaunchManager().getLaunches()) if (!l.isTerminated()) l.terminate();
+		}
+	}
+
+	@Test
+	public void ea_runsToALineInTheSimulator() throws Exception {
+		runsToLine(JopLaunch.SIMULATOR);
+	}
+
+	@Test
+	public void fb_runsToALineInHardwareSimulation() throws Exception {
+		runsToLine(JopLaunch.DESIGN);
 	}
 
 	/** A project may have a copy of the repository from before `jop debug --microcode`: debugged as it was then. */

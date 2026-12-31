@@ -4,7 +4,7 @@ Projects for [JOP](https://github.com/peteryates1/jop-spinalhdl), the Java proce
 design, write a program, and run or debug it in a simulator, on the design itself simulated, or
 on the board. All of it is done by the `jop` command of a jop-spinalhdl repository, which works
 without Eclipse as well; the plugin needs to know where that repository is, and `jop` needs a
-JDK, sbt and, for the simulated design, Verilator.
+JDK, sbt and, for hardware simulation, Verilator.
 
 - **File > New > Project > JOP > JOP Project** asks for a name and one of the repository's presets;
   it can clone a repository for that project alone, yours or a fork: **Window > Preferences > JOP** has the
@@ -18,16 +18,16 @@ JDK, sbt and, for the simulated design, Verilator.
   table of settings, the devices among them: what each is, what it can be in this design, and the way back.
 - **A design of its own:** a button there copies the preset's file into the project as `design.toml`,
   for clocks, cores, caches, compute units and devices of one's own.
-- **Run As** and **Debug As > JOP Program** run it *in the simulator* (quick), *on the simulated
-  design* (exact, and slower) or *on the board* (which has to hold the design). Debugging is
-  Eclipse's own for Java: breakpoints, steps, variables. In **Run Configurations** the simulated
-  design's console can be a serial port, `/tmp/jop` for instance, for PuTTY or any other terminal;
+- **Run As** and **Debug As > JOP Program** run it *in the simulator* (quick), *in hardware
+  simulation* (exact, and slower) or *on the board* (which has to hold the design). Debugging is
+  Eclipse's own for Java: breakpoints, steps, variables. In **Run Configurations** hardware simulation's
+  console can be a serial port, `/tmp/jop` for instance, for PuTTY or any other terminal;
   the program begins when the terminal has opened it.
-- **Debug As > JOP Microcode, from Reset** is JOP's own microcode on the simulated design: the boot
+- **Debug As > JOP Microcode, from Reset** is JOP's own microcode, in hardware simulation: the boot
   code, and what each bytecode does. Breakpoints, steps of a microinstruction (F5, F6) or to the next
   bytecode (F7), the registers, the stack and the microcode's variables. The sources are in the
   project's folder `microcode`, a link to the repository's: a change there is in the next build.
-- **Run > Step into Microcode**, from a Java breakpoint on the simulated design, goes into the microcode of the
+- **Run > Step into Microcode**, from a Java breakpoint in hardware simulation, goes into the microcode of the
   next bytecode, and **Back to Java** to the bytecode after it. Both are in the Debug view too.
 - **Microcode** (`.asm`, `.mic`, `.inc`) has an editor with highlighting, completion, help and an outline,
   and a small simulator of its own (**Debug As > JOP Microcode Debug**) for files without `#include`

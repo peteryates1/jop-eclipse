@@ -17,7 +17,7 @@ import org.eclipse.ui.handlers.HandlerUtil;
 
 import com.jopdesign.microcode.design.DesignTarget;
 
-/** Step into Microcode and Back to Java: whose turn it is, of a program debugged on the simulated design. */
+/** Step into Microcode and Back to Java: whose turn it is, of a program debugged in hardware simulation. */
 public abstract class MicrocodeTurn extends AbstractHandler {
 
 	public static class Into extends MicrocodeTurn {

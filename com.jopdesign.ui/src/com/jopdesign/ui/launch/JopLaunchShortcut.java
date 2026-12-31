@@ -17,7 +17,7 @@ import org.eclipse.ui.IEditorPart;
 
 import com.jopdesign.core.project.JopNature;
 
-/** Run As and Debug As > JOP Program ...: in the simulator, on the simulated design, on the board. */
+/** Run As and Debug As > JOP Program ...: in the simulator, in hardware simulation, on the board. */
 public abstract class JopLaunchShortcut implements ILaunchShortcut {
 
 	public static class Simulator extends JopLaunchShortcut { public Simulator() { super(JopLaunch.SIMULATOR); } }
@@ -62,7 +62,7 @@ public abstract class JopLaunchShortcut implements ILaunchShortcut {
 			if (c.getAttribute(JopLaunch.PROJECT, "").equals(project.getName()) && c.getAttribute(JopLaunch.MAIN, "").equals(main) && c.getAttribute(JopLaunch.ON, "").equals(on)) return c;
 		}
 		String name = project.getName() + (main.isEmpty() ? "" : " " + main.replaceFirst(".*/", "").replace(".java", ""));
-		ILaunchConfigurationWorkingCopy c = type.newInstance(null, manager.generateLaunchConfigurationName(name + " (" + on + ")"));
+		ILaunchConfigurationWorkingCopy c = type.newInstance(null, manager.generateLaunchConfigurationName(name + " (" + (on.equals(JopLaunch.DESIGN) ? "hardware simulation" : on) + ")"));
 		c.setAttribute(JopLaunch.PROJECT, project.getName());
 		c.setAttribute(JopLaunch.MAIN, main);
 		c.setAttribute(JopLaunch.ON, on);

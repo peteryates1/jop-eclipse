@@ -23,7 +23,7 @@ import com.jopdesign.core.project.JopNature;
 
 public class JopLaunchTabs extends AbstractLaunchConfigurationTabGroup {
 
-	/** Those of a launch of the microcode, which is on the simulated design and nowhere else. */
+	/** Those of a launch of the microcode, which is in hardware simulation and nowhere else. */
 	public static class Microcode extends JopLaunchTabs {
 		@Override
 		public void createTabs(ILaunchConfigurationDialog dialog, String mode) {
@@ -38,7 +38,7 @@ public class JopLaunchTabs extends AbstractLaunchConfigurationTabGroup {
 
 	private static final class Program extends AbstractLaunchConfigurationTab {
 
-		private static final String[] WHERE = { "In the simulator: quick", "On the design itself, simulated: exact, and slower", "On the board, which holds the design" };
+		private static final String[] WHERE = { "In the simulator: quick", "In hardware simulation: the design itself, by Verilator; exact, and slower", "On the board, which holds the design" };
 
 		private Text project, main, terminal;
 		private final Button[] on = new Button[WHERE.length];
