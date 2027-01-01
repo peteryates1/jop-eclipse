@@ -104,11 +104,12 @@ public final class JopCommand {
 		return run(project, null, "platform", "help").contains(option);
 	}
 
-	/** The presets of this repository, which need not be the one in the preferences yet: a board's line, then its presets', indented. */
+	/** The presets of this repository, which need not be the one in the preferences yet: a board's line, then its presets', indented. Each with the design, what ran on its board and what it is, after a tab each, if the repository can say. */
 	public static List<String> presets(Path repository) throws CoreException {
 		String wrong = wrong(repository);
 		if (wrong != null) throw failure(wrong, null);
-		return run(List.of(repository.resolve("jop").toString(), "presets"), repository.toFile(), null).lines().toList();
+		// One from before 2027 takes no notice of --about, and gives their names.
+		return run(List.of(repository.resolve("jop").toString(), "presets", "--about"), repository.toFile(), null).lines().toList();
 	}
 
 	private static String run(List<String> line, File folder, IProgressMonitor monitor) throws CoreException {

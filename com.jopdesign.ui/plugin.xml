@@ -41,6 +41,15 @@
     <extension point="org.eclipse.debug.core.launchConfigurationTypes">
         <launchConfigurationType id="com.jopdesign.ui.launch.jopMicrocode" name="JOP Microcode" delegate="com.jopdesign.ui.launch.JopMicrocodeLaunch" modes="debug" public="true"/>
     </extension>
+    <extension point="org.eclipse.debug.core.launchConfigurationTypes">
+        <launchConfigurationType id="com.jopdesign.ui.launch.jopTests" name="JOP Unit Tests" delegate="com.jopdesign.ui.launch.JopTestLaunch" modes="run" public="true"/>
+    </extension>
+    <extension point="org.eclipse.debug.ui.launchConfigurationTabGroups">
+        <launchConfigurationTabGroup id="com.jopdesign.ui.launch.jopTestsTabs" type="com.jopdesign.ui.launch.jopTests" class="com.jopdesign.ui.launch.JopLaunchTabs$Tests"/>
+    </extension>
+    <extension point="org.eclipse.core.expressions.propertyTesters">
+        <propertyTester id="com.jopdesign.ui.testsTester" namespace="com.jopdesign.ui" properties="hasTests" type="java.lang.Object" class="com.jopdesign.ui.launch.JopTestLaunch$Tester"/>
+    </extension>
     <extension point="org.eclipse.debug.ui.launchConfigurationTabGroups">
         <launchConfigurationTabGroup id="com.jopdesign.ui.launch.jopMicrocodeTabs" type="com.jopdesign.ui.launch.jopMicrocode" class="com.jopdesign.ui.launch.JopLaunchTabs$Microcode"/>
     </extension>
@@ -84,6 +93,7 @@
 
     <extension point="org.eclipse.debug.ui.launchConfigurationTypeImages">
         <launchConfigurationTypeImage id="com.jopdesign.ui.launch.jopImage" configTypeID="com.jopdesign.ui.launch.jop" icon="icons/jop-program.png"/>
+        <launchConfigurationTypeImage id="com.jopdesign.ui.launch.jopTestsImage" configTypeID="com.jopdesign.ui.launch.jopTests" icon="icons/jop-program.png"/>
         <launchConfigurationTypeImage id="com.jopdesign.ui.launch.jopMicrocodeImage" configTypeID="com.jopdesign.ui.launch.jopMicrocode" icon="icons/jop-microcode.png"/>
         <launchConfigurationTypeImage id="com.jopdesign.ui.launch.microcodeDebugImage" configTypeID="com.jopdesign.ui.launch.microcodeDebug" icon="icons/jop-microcode.png"/>
     </extension>
@@ -126,6 +136,42 @@
             <contextualLaunch>
                 <enablement>
                     <reference definitionId="com.jopdesign.ui.inJopProject"/>
+                </enablement>
+            </contextualLaunch>
+        </shortcut>
+        <shortcut id="com.jopdesign.ui.launch.jopTests.simulator" icon="icons/jop-program.png" label="JOP Unit Tests in the Simulator" class="com.jopdesign.ui.launch.JopLaunchShortcut$TestsInSimulator" modes="run">
+            <contextualLaunch>
+                <enablement>
+                    <with variable="selection">
+                        <count value="1"/>
+                        <iterate>
+                            <test property="com.jopdesign.ui.hasTests" forcePluginActivation="true"/>
+                        </iterate>
+                    </with>
+                </enablement>
+            </contextualLaunch>
+        </shortcut>
+        <shortcut id="com.jopdesign.ui.launch.jopTests.design" icon="icons/jop-program.png" label="JOP Unit Tests in Hardware Simulation" class="com.jopdesign.ui.launch.JopLaunchShortcut$TestsInDesign" modes="run">
+            <contextualLaunch>
+                <enablement>
+                    <with variable="selection">
+                        <count value="1"/>
+                        <iterate>
+                            <test property="com.jopdesign.ui.hasTests" forcePluginActivation="true"/>
+                        </iterate>
+                    </with>
+                </enablement>
+            </contextualLaunch>
+        </shortcut>
+        <shortcut id="com.jopdesign.ui.launch.jopTests.board" icon="icons/jop-program.png" label="JOP Unit Tests on the Board" class="com.jopdesign.ui.launch.JopLaunchShortcut$TestsOnBoard" modes="run">
+            <contextualLaunch>
+                <enablement>
+                    <with variable="selection">
+                        <count value="1"/>
+                        <iterate>
+                            <test property="com.jopdesign.ui.hasTests" forcePluginActivation="true"/>
+                        </iterate>
+                    </with>
                 </enablement>
             </contextualLaunch>
         </shortcut>

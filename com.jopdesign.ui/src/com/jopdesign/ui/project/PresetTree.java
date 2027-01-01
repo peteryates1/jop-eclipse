@@ -11,6 +11,7 @@ import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Tree;
+import org.eclipse.swt.widgets.TreeColumn;
 import org.eclipse.swt.widgets.TreeItem;
 
 import com.jopdesign.core.project.JopCommand;
@@ -21,8 +22,16 @@ final class PresetTree {
 	private final Tree tree;
 
 	PresetTree(Composite parent, Runnable changed) {
-		tree = new Tree(parent, SWT.BORDER | SWT.SINGLE);
-		GridDataFactory.fillDefaults().grab(true, true).span(3, 1).hint(420, 220).applyTo(tree);
+		tree = new Tree(parent, SWT.BORDER | SWT.SINGLE | SWT.FULL_SELECTION);
+		tree.setHeaderVisible(true);
+		String[] titles = { "Preset", "Design", "Last ran on its board", "What it is" };
+		int[] widths = { 230, 170, 170, 420 };
+		for (int i = 0; i < titles.length; ++i) {
+			TreeColumn c = new TreeColumn(tree, SWT.NONE);
+			c.setText(titles[i]);
+			c.setWidth(widths[i]);
+		}
+		GridDataFactory.fillDefaults().grab(true, true).span(3, 1).hint(820, 260).applyTo(tree);
 		tree.addListener(SWT.Selection, e -> changed.run());
 	}
 
@@ -43,8 +52,9 @@ final class PresetTree {
 			b.setText(board);
 			for (String p : presets) {
 				TreeItem i = new TreeItem(b, SWT.NONE);
-				i.setText(p);
-				if (p.equals(preset)) tree.setSelection(i);
+				String[] about = p.split("\\s*\t\\s*");
+				i.setText(about);
+				if (about[0].equals(preset)) tree.setSelection(i);
 			}
 		});
 		return null;

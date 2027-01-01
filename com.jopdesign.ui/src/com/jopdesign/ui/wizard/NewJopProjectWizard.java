@@ -118,6 +118,8 @@ public class NewJopProjectWizard extends Wizard implements INewWizard {
 		IFolder src = project.getFolder("src");
 		src.create(true, true, monitor);
 		write(src.getFile("Hello.java"), HELLO);
+		IFolder tests = JopNature.tests(project);
+		tests.create(true, true, monitor);
 		// As jop build compiles them.
 		var java = new ProjectScope(project).getNode(JavaCore.PLUGIN_ID);
 		for (String level : new String[] { JavaCore.COMPILER_SOURCE, JavaCore.COMPILER_COMPLIANCE, JavaCore.COMPILER_CODEGEN_TARGET_PLATFORM }) java.put(level, "1.8");
@@ -130,7 +132,7 @@ public class NewJopProjectWizard extends Wizard implements INewWizard {
 		d.setNatureIds(new String[] { JopNature.ID, JavaCore.NATURE_ID });
 		project.setDescription(d, monitor);
 		IJavaProject p = JavaCore.create(project);
-		p.setRawClasspath(new IClasspathEntry[] { JavaCore.newSourceEntry(src.getFullPath()), JavaCore.newContainerEntry(JopLibrary.PATH) },
+		p.setRawClasspath(new IClasspathEntry[] { JavaCore.newSourceEntry(src.getFullPath()), JavaCore.newSourceEntry(tests.getFullPath()), JavaCore.newContainerEntry(JopLibrary.PATH) },
 			project.getFullPath().append("bin"), monitor);
 	}
 

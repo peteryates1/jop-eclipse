@@ -130,6 +130,10 @@ public class JopProjectTest {
 		bot.textWithLabel("Project name:").setText(NAME);
 		assertTrue("not without a design", !bot.button("Finish").isEnabled());
 		bot.tree().expandNode("qmtech-ep4cgx150-db-v4").select(PRESET);
+		var row = bot.tree().getTreeItem("qmtech-ep4cgx150-db-v4").getNode(PRESET);
+		assertTrue("its design: " + row.cell(1), row.cell(1).matches("sdr, \\d+ MHz, 1 core"));
+		assertTrue("what ran on its board: " + row.cell(2), row.cell(2).matches("\\w+, 20\\d\\d-\\d\\d-\\d\\d"));
+		assertTrue("what it is", !row.cell(3).isBlank());
 		bot.button("Finish").click();
 		until("the wizard's project", 300, () -> project().exists() && JopNature.has(project()));
 		build();
@@ -282,6 +286,44 @@ public class JopProjectTest {
 		until("the program's end", 60, l::isTerminated);
 		until("its output in the console", 10, () -> output(l).contains(SAYS));
 		assertEquals("src/Hello.java", l.getLaunchConfiguration().getAttribute(JopLaunch.MAIN, ""));
+	}
+
+	/** The project's JUnit tests, run on JOP from Run As, and in Eclipse's JUnit view. */
+	@Test
+	public void db_unitTests() throws Exception {
+		write(project().getFile("test/SumTest.java"), """
+			import static org.junit.jupiter.api.Assertions.*;
+
+			import org.junit.jupiter.api.Test;
+
+			class SumTest {
+				@Test void right() { assertEquals(3, 1 + 2); }
+				@Test void wrong() { assertEquals(4, 1 + 2); }
+			}
+			""");
+		build();
+		assertEquals("the editor knows JUnit", "", problems());
+		bot.perspectiveById("com.jopdesign.ui.jopPerspective").activate();
+		bot.viewById("org.eclipse.jdt.ui.PackageExplorer").show();
+		var project = bot.viewById("org.eclipse.jdt.ui.PackageExplorer").bot().tree().getTreeItem(NAME).expand();
+		var program = project.expandNode("src", "(default package)").getNode("Hello.java");
+		assertTrue("a program is no test", runAs(program).stream().noneMatch(e -> e.contains("JOP Unit Tests")));
+		var file = project.expandNode("test", "(default package)").getNode("SumTest.java");
+		var has = runAs(file);
+		for (String on : new String[] { "in the Simulator", "in Hardware Simulation", "on the Board" }) assertTrue("" + has, has.stream().anyMatch(e -> e.endsWith("JOP Unit Tests " + on)));
+		file.select().contextMenu("Run As").menu(has.stream().filter(e -> e.endsWith("JOP Unit Tests in the Simulator")).findFirst().get()).click();
+		// By its identity: its title has the results in it.
+		until("the JUnit view", 90, () -> bot.views().stream().anyMatch(v -> v.getViewReference().getId().equals("org.eclipse.jdt.junit.ResultView")));
+		var view = bot.viewById("org.eclipse.jdt.junit.ResultView");
+		until("its results", 30, () -> view.bot().tree().getAllItems().length == 1);
+		var type = view.bot().tree().getAllItems()[0];
+		assertTrue(type.getText(), type.getText().startsWith("SumTest"));
+		type.expand();
+		until("both tests", 10, () -> type.getItems().length == 2);
+		assertTrue(type.getItems()[0].getText() + type.getItems()[1].getText(), type.getItems()[0].getText().startsWith("right") && type.getItems()[1].getText().startsWith("wrong"));
+		// To the line of the failure, by a double click on the test.
+		type.getItems()[1].doubleClick();
+		until("its source", 20, () -> bot.activeEditor().getTitle().equals("SumTest.java"));
 	}
 
 	/** Halted at line 4, before the loop, and with Run > Run to Line on to line 8, after it. */
@@ -669,7 +711,8 @@ public class JopProjectTest {
 	}
 
 	private static void write(IFile f, String text) throws CoreException {
-		f.setContents(new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)), true, true, null);
+		var in = new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));
+		if (f.exists()) f.setContents(in, true, true, null); else f.create(in, true, null);
 	}
 
 	@Test

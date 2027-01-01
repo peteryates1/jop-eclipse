@@ -31,6 +31,14 @@ public class JopLaunchTabs extends AbstractLaunchConfigurationTabGroup {
 		}
 	}
 
+	/** Those of a launch of unit tests. */
+	public static class Tests extends JopLaunchTabs {
+		@Override
+		public void createTabs(ILaunchConfigurationDialog dialog, String mode) {
+			setTabs(new ILaunchConfigurationTab[] { new Program(false, "Test class:", "all in the project's folder of tests"), new EnvironmentTab(), new CommonTab() });
+		}
+	}
+
 	@Override
 	public void createTabs(ILaunchConfigurationDialog dialog, String mode) {
 		setTabs(new ILaunchConfigurationTab[] { new Program(false), new SourceLookupTab(), new EnvironmentTab(), new CommonTab() });
@@ -45,8 +53,16 @@ public class JopLaunchTabs extends AbstractLaunchConfigurationTabGroup {
 		private Button loader;
 		private final boolean microcode;
 
+		private final String what, all;
+
 		Program(boolean microcode) {
+			this(microcode, "Program:", "the one jop.toml names");
+		}
+
+		Program(boolean microcode, String what, String all) {
 			this.microcode = microcode;
+			this.what = what;
+			this.all = all;
 		}
 
 		@Override
@@ -54,7 +70,7 @@ public class JopLaunchTabs extends AbstractLaunchConfigurationTabGroup {
 			Composite c = new Composite(parent, SWT.NONE);
 			GridLayoutFactory.swtDefaults().numColumns(2).applyTo(c);
 			project = text(c, "Project:", "");
-			main = text(c, "Program:", "the one jop.toml names");
+			main = text(c, what, all);
 			if (microcode) {
 				loader = new Button(c, SWT.CHECK);
 				loader.setText("The boot loader, which waits for jop run --port on the serial port below");

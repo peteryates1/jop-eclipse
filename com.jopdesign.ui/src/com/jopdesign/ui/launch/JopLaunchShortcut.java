@@ -30,10 +30,22 @@ public abstract class JopLaunchShortcut implements ILaunchShortcut {
 
 	public static class Board extends JopLaunchShortcut { public Board() { super(JopLaunch.BOARD); } }
 
+	public static class TestsInSimulator extends JopLaunchShortcut { public TestsInSimulator() { super(JopLaunch.SIMULATOR, true); } }
+
+	public static class TestsInDesign extends JopLaunchShortcut { public TestsInDesign() { super(JopLaunch.DESIGN, true); } }
+
+	public static class TestsOnBoard extends JopLaunchShortcut { public TestsOnBoard() { super(JopLaunch.BOARD, true); } }
+
 	private final String on;
+	private final boolean tests;
 
 	private JopLaunchShortcut(String on) {
+		this(on, false);
+	}
+
+	private JopLaunchShortcut(String on, boolean tests) {
 		this.on = on;
+		this.tests = tests;
 	}
 
 	@Override
@@ -56,7 +68,7 @@ public abstract class JopLaunchShortcut implements ILaunchShortcut {
 	private void launch(IResource what, String mode) {
 		if (what == null || !JopNature.has(what.getProject())) return;
 		try {
-			DebugUITools.launch(configuration(what.getProject(), what instanceof IFile f && "java".equals(f.getFileExtension()) ? f.getProjectRelativePath().toString() : "", on), mode);
+			DebugUITools.launch(configuration(tests ? JopTestLaunch.TYPE : on.equals("microcode") ? JopMicrocodeLaunch.TYPE : JopLaunch.TYPE, what.getProject(), what instanceof IFile f && "java".equals(f.getFileExtension()) ? f.getProjectRelativePath().toString() : "", on), mode);
 		} catch (CoreException e) {
 			ErrorDialog.openError(null, "JOP Program", null, e.getStatus());
 		}
@@ -64,13 +76,17 @@ public abstract class JopLaunchShortcut implements ILaunchShortcut {
 
 	/** The one there is, or a new one. */
 	public static ILaunchConfiguration configuration(IProject project, String main, String on) throws CoreException {
+		return configuration(on.equals("microcode") ? JopMicrocodeLaunch.TYPE : JopLaunch.TYPE, project, main, on);
+	}
+
+	public static ILaunchConfiguration configuration(String of, IProject project, String main, String on) throws CoreException {
 		var manager = DebugPlugin.getDefault().getLaunchManager();
-		var type = manager.getLaunchConfigurationType(on.equals("microcode") ? JopMicrocodeLaunch.TYPE : JopLaunch.TYPE);
+		var type = manager.getLaunchConfigurationType(of);
 		for (ILaunchConfiguration c : manager.getLaunchConfigurations(type)) {
 			if (c.getAttribute(JopLaunch.PROJECT, "").equals(project.getName()) && c.getAttribute(JopLaunch.MAIN, "").equals(main) && c.getAttribute(JopLaunch.ON, "").equals(on)) return c;
 		}
 		String name = project.getName() + (main.isEmpty() ? "" : " " + main.replaceFirst(".*/", "").replace(".java", ""));
-		ILaunchConfigurationWorkingCopy c = type.newInstance(null, manager.generateLaunchConfigurationName(name + " (" + (on.equals(JopLaunch.DESIGN) ? "hardware simulation" : on) + ")"));
+		ILaunchConfigurationWorkingCopy c = type.newInstance(null, manager.generateLaunchConfigurationName(name + (of.equals(JopTestLaunch.TYPE) ? " tests" : "") + " (" + (on.equals(JopLaunch.DESIGN) ? "hardware simulation" : on) + ")"));
 		c.setAttribute(JopLaunch.PROJECT, project.getName());
 		c.setAttribute(JopLaunch.MAIN, main);
 		c.setAttribute(JopLaunch.ON, on);

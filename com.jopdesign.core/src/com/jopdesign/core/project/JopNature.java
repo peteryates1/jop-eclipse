@@ -66,6 +66,17 @@ public class JopNature implements IProjectNature {
 		return project.getFile(JopToml.FILE);
 	}
 
+	/** Where its unit tests are: jop.toml says, or it is `test`. It need not be there. */
+	public static IFolder tests(IProject project) {
+		String at = "";
+		try {
+			if (toml(project).exists()) at = new JopToml(toml(project).readString()).get("test");
+		} catch (CoreException e) {
+			// It is for the build to say what is wrong with it.
+		}
+		return project.getFolder(at.isBlank() ? "test" : at);
+	}
+
 	/** Where the microcode's sources are seen in the project: a link to its repository's. */
 	public static IFolder microcode(IProject project) {
 		return project.getFolder("microcode");
