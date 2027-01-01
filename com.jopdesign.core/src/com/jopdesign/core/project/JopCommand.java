@@ -112,7 +112,7 @@ public final class JopCommand {
 		return run(List.of(repository.resolve("jop").toString(), "presets", "--about"), repository.toFile(), null).lines().toList();
 	}
 
-	private static String run(List<String> line, File folder, IProgressMonitor monitor) throws CoreException {
+	static String run(List<String> line, File folder, IProgressMonitor monitor) throws CoreException {
 		try {
 			Path said = Files.createTempFile("jop", ".txt");
 			try {

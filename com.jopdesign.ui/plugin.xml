@@ -67,7 +67,29 @@
         <command id="com.jopdesign.ui.loadFpga" name="Load into the Board" description="Loads this project's design into the board's FPGA" categoryId="org.eclipse.debug.ui.category.run"
             defaultHandler="com.jopdesign.ui.launch.Fpga$Command$Load"/>
     </extension>
+    <!-- A project's copy of jop-spinalhdl that is behind -->
+    <extension point="org.eclipse.ui.startup">
+        <startup class="com.jopdesign.ui.project.Updates"/>
+    </extension>
+    <extension point="org.eclipse.core.expressions.propertyTesters">
+        <propertyTester id="com.jopdesign.ui.copyTester" namespace="com.jopdesign.ui" properties="hasCopy" type="java.lang.Object" class="com.jopdesign.ui.project.Updates$Tester"/>
+    </extension>
+    <extension point="org.eclipse.ui.commands">
+        <command id="com.jopdesign.ui.update" name="Update jop-spinalhdl" description="Brings the project's copy of jop-spinalhdl up to date, and builds the project" defaultHandler="com.jopdesign.ui.project.Updates"/>
+    </extension>
     <extension point="org.eclipse.ui.menus">
+        <menuContribution allPopups="false" locationURI="popup:org.eclipse.ui.popup.any?after=additions">
+            <command commandId="com.jopdesign.ui.update" icon="icons/jop.png" style="push">
+                <visibleWhen checkEnabled="false">
+                    <with variable="selection">
+                        <count value="1"/>
+                        <iterate>
+                            <test property="com.jopdesign.ui.hasCopy" forcePluginActivation="true"/>
+                        </iterate>
+                    </with>
+                </visibleWhen>
+            </command>
+        </menuContribution>
         <menuContribution allPopups="false" locationURI="popup:org.eclipse.ui.popup.any?after=additions">
             <menu id="com.jopdesign.ui.fpga" label="JOP FPGA Design" icon="icons/jop.png">
                 <visibleWhen checkEnabled="false">

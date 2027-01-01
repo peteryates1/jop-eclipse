@@ -2,6 +2,7 @@ package com.jopdesign.ui.project;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -9,8 +10,13 @@ import java.util.Map;
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
+import org.eclipse.core.resources.IncrementalProjectBuilder;
 import org.eclipse.core.runtime.Adapters;
 import org.eclipse.core.runtime.CoreException;
+import org.eclipse.core.runtime.ICoreRunnable;
+import org.eclipse.core.runtime.jobs.IJobChangeEvent;
+import org.eclipse.core.runtime.jobs.Job;
+import org.eclipse.core.runtime.jobs.JobChangeAdapter;
 import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.layout.GridLayoutFactory;
 import org.eclipse.swt.SWT;
@@ -27,6 +33,7 @@ import org.eclipse.ui.dialogs.PropertyPage;
 import org.eclipse.ui.ide.IDE;
 
 import com.jopdesign.core.project.JopCommand;
+import com.jopdesign.core.project.JopCopy;
 import com.jopdesign.core.project.JopNature;
 import com.jopdesign.core.project.JopToml;
 
@@ -68,6 +75,7 @@ public class JopPropertyPage extends PropertyPage {
 		field(c, "main", "Program:", "src/Hello.java", toml.get("main"));
 		port(c, "port", "Board's console:", toml.get("port"));
 		port(c, "debug-port", "Debugger's own line:", toml.get("debug-port"));
+		repository(tab(tabs, "Repository"), project);
 		new Label(c, SWT.NONE);
 		Label l = new Label(c, SWT.WRAP);
 		l.setText("Leave them empty, and the board is found; or choose a port that is connected, or type one. Only a design with debug=<part> has a line for its debugger.");
@@ -82,6 +90,48 @@ public class JopPropertyPage extends PropertyPage {
 		i.setText(name);
 		i.setControl(c);
 		return c;
+	}
+
+	/** Where its jop-spinalhdl is, and how old. */
+	private static void repository(Composite c, IProject project) {
+		Path copy = JopCopy.of(project);
+		Label at = new Label(c, SWT.WRAP);
+		GridDataFactory.fillDefaults().grab(true, false).span(3, 1).hint(400, SWT.DEFAULT).applyTo(at);
+		if (copy == null) {
+			at.setText("It uses the one in Window > Preferences > JOP: " + JopCommand.repository(project));
+			return;
+		}
+		at.setText("It has a copy of its own: " + copy);
+		Label how = new Label(c, SWT.NONE);
+		GridDataFactory.fillDefaults().grab(true, false).align(SWT.FILL, SWT.CENTER).applyTo(how);
+		Button look = new Button(c, SWT.PUSH), update = new Button(c, SWT.PUSH);
+		look.setText("Look Now");
+		update.setText("Update");
+		Runnable shows = () -> {
+			int behind = JopCopy.behind(copy);
+			how.setText("It " + Updates.words(behind) + ".");
+			update.setEnabled(behind > 0);
+		};
+		shows.run();
+		look.addListener(SWT.Selection, e -> during(c, "Looking for a newer jop-spinalhdl", m -> JopCopy.fetch(copy, m), shows));
+		update.addListener(SWT.Selection, e -> during(c, "Updating", m -> {
+			JopCopy.update(copy, m);
+			project.build(IncrementalProjectBuilder.FULL_BUILD, m);
+		}, shows));
+	}
+
+	private static void during(Composite c, String what, ICoreRunnable it, Runnable then) {
+		Job j = Job.create(what, it);
+		j.setUser(true);
+		j.addJobChangeListener(new JobChangeAdapter() {
+			@Override
+			public void done(IJobChangeEvent e) {
+				c.getDisplay().asyncExec(() -> {
+					if (!c.isDisposed()) then.run();
+				});
+			}
+		});
+		j.schedule();
 	}
 
 	private void shows(Label design, Button own) {
