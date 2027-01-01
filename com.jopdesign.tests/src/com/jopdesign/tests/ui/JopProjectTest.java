@@ -90,6 +90,18 @@ public class JopProjectTest {
 		}
 	}
 
+	/**
+	 * Eclipse shows the line a program has stopped at, some time after it has stopped, and puts the cursor there.
+	 * Whoever has moved the cursor before that finds it moved back: on a busy computer a breakpoint came
+	 * to the line of the stop, and was taken for a lost one.
+	 */
+	private void shown(String file, int line) throws InterruptedException {
+		until(file + ":" + line + " is shown", 30, () -> {
+			var e = bot.activeEditor();
+			return e.getTitle().equals(file) && e.toTextEditor().cursorPosition().line == line - 1;
+		});
+	}
+
 	private static String problems() {
 		try {
 			return Arrays.stream(project().findMarkers(IMarker.PROBLEM, true, IResource.DEPTH_INFINITE)).filter(m -> m.getAttribute(IMarker.SEVERITY, 0) == IMarker.SEVERITY_ERROR)
@@ -324,6 +336,17 @@ public class JopProjectTest {
 		// To the line of the failure, by a double click on the test.
 		type.getItems()[1].doubleClick();
 		until("its source", 20, () -> bot.activeEditor().getTitle().equals("SumTest.java"));
+		// The other one put right, and on the design itself.
+		var test = project().getFile("test/SumTest.java");
+		write(test, test.readString().replace("void wrong() { assertEquals(4", "void now() { assertEquals(3"));
+		build();
+		bot.viewById("org.eclipse.jdt.ui.PackageExplorer").show();
+		file.select().contextMenu("Run As").menu(has.stream().filter(e -> e.endsWith("JOP Unit Tests in Hardware Simulation")).findFirst().get()).click();
+		until("its results from there", 120, () -> {
+			var all = view.bot().tree().getAllItems();
+			return all.length == 1 && Arrays.stream(all[0].expand().getItems()).anyMatch(i -> i.getText().startsWith("now"));
+		});
+		assertEquals("neither fails", 2, view.bot().tree().getAllItems()[0].getItems().length);
 	}
 
 	/** Halted at line 4, before the loop, and with Run > Run to Line on to line 8, after it. */
@@ -342,6 +365,7 @@ public class JopProjectTest {
 			assertNotNull("it comes to the breakpoint; it says " + output(l), t);
 			assertEquals(4, t.getTopStackFrame().getLineNumber());
 			until("Java's frame is chosen", 20, () -> DebugUITools.getDebugContext() instanceof IJavaStackFrame);
+			shown("Hello.java", 4);
 			var editor = bot.editorByTitle("Hello.java");
 			editor.show();
 			editor.setFocus();
@@ -470,6 +494,7 @@ public class JopProjectTest {
 			t.stepOver();
 			assertNotNull(stopped.poll(10, TimeUnit.SECONDS));
 			assertTrue(t.getTopStackFrame().getName(), t.getTopStackFrame().getName().startsWith("jvm_start+1 "));
+			shown("jvm.asm", t.getTopStackFrame().getLineNumber());
 			// A breakpoint, in its editor.
 			int iadd = 0;
 			while (!source[iadd].startsWith("iadd:")) ++iadd;
@@ -514,6 +539,8 @@ public class JopProjectTest {
 			until("the program's end", 60, l::isTerminated);
 			until("its output in the console", 10, () -> output(l).contains(SAYS));
 		} finally {
+			// One that is left would stop the tests after this.
+			for (var b : DebugPlugin.getDefault().getBreakpointManager().getBreakpoints(MicrocodeDebugTarget.MODEL_ID)) b.delete();
 			DebugPlugin.getDefault().removeDebugEventListener(listener);
 		}
 	}
