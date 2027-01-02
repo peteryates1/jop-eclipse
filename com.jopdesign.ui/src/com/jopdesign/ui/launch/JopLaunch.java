@@ -118,7 +118,17 @@ public class JopLaunch extends LaunchConfigurationDelegate {
 	static IProcess start(IProject project, List<String> args, ILaunchConfiguration c, ILaunch launch) throws CoreException {
 		List<String> line = JopCommand.line(project, args);
 		Process p = DebugPlugin.exec(line.toArray(String[]::new), project.getLocation().toFile(), c == null ? null : DebugPlugin.getDefault().getLaunchManager().getEnvironment(c));
-		return DebugPlugin.newProcess(launch, p, "jop " + String.join(" ", args), Map.of(IProcess.ATTR_CMDLINE, String.join(" ", line)));
+		return known(launch, p, "jop " + String.join(" ", args), Map.of(IProcess.ATTR_CMDLINE, String.join(" ", line)));
+	}
+
+	/** Makes the process known to Eclipse, which shows what it says in a console: all of it, also if it has ended by now. */
+	public static IProcess known(ILaunch launch, Process p, String label, Map<String, String> attributes) {
+		Unended u = new Unended(p);
+		try {
+			return DebugPlugin.newProcess(launch, u, label, attributes);
+		} finally {
+			u.known();
+		}
 	}
 
 	/** Eclipse's Java debugger, as soon as jop debug listens; what that says meanwhile, or why it ended, is in the console. */

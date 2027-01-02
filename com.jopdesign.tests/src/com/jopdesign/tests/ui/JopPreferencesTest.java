@@ -27,6 +27,27 @@ public class JopPreferencesTest {
 		org.junit.Assert.assertTrue(editor.getId(), editor.isInternal());
 	}
 
+	/** What a command says that ends at once, as with a mistake, is in the console; Eclipse by itself loses it. */
+	@Test
+	public void whatAQuickCommandSaysIsShown() throws Exception {
+		for (int i = 0; i < 20; ++i) {
+			Process p = new ProcessBuilder("sh", "-c", "echo jop: there is no Java; echo and a mistake >&2; exit 3").start();
+			p.waitFor();
+			var launch = new org.eclipse.debug.core.Launch(null, org.eclipse.debug.core.ILaunchManager.RUN_MODE, null);
+			var launches = org.eclipse.debug.core.DebugPlugin.getDefault().getLaunchManager();
+			launches.addLaunch(launch);
+			var process = com.jopdesign.ui.launch.JopLaunch.known(launch, p, "quick", java.util.Map.of());
+			String said = "";
+			for (long end = System.nanoTime() + 5_000_000_000L; !(said.contains("no Java") && said.contains("a mistake")) && System.nanoTime() < end; Thread.sleep(20)) {
+				if (org.eclipse.debug.ui.DebugUITools.getConsole(process) instanceof org.eclipse.ui.console.TextConsole c) said = c.getDocument().get();
+			}
+			org.junit.Assert.assertTrue("time " + i + " the console has: " + said, said.contains("no Java") && said.contains("a mistake"));
+			for (long end = System.nanoTime() + 5_000_000_000L; !process.isTerminated() && System.nanoTime() < end; Thread.sleep(20)) { }
+			assertEquals("how it ended", 3, process.getExitValue());
+			launches.removeLaunch(launch);
+		}
+	}
+
 	private static final String MINE = "https://example.org/a-fork/jop-spinalhdl.git";
 	private static final SWTWorkbenchBot bot = new SWTWorkbenchBot();
 

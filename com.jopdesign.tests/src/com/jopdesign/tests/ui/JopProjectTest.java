@@ -120,6 +120,17 @@ public class JopProjectTest {
 		return launch.getProcesses().length > 0 && DebugUITools.getConsole(launch.getProcesses()[0]) instanceof TextConsole c ? c.getDocument().get() : "";
 	}
 
+	/** In the console of any launch; and if it is in none, what there is instead. */
+	private static void says(String what, String said) throws InterruptedException {
+		var launches = DebugPlugin.getDefault().getLaunchManager();
+		try {
+			until(what, 60, () -> Arrays.stream(launches.getLaunches()).anyMatch(l -> output(l).contains(said)));
+		} catch (AssertionError e) {
+			throw new AssertionError(e.getMessage() + "; open are " + Arrays.stream(bot.shells()).map(SWTBotShell::getText).toList() + ", and the launches are "
+				+ Arrays.stream(launches.getLaunches()).map(l -> (l.isTerminated() ? "ended, " : "running, ") + Arrays.stream(l.getProcesses()).map(p -> p.getLabel() + " (" + DebugUITools.getConsole(p) + ")").toList() + ": " + output(l).strip()).toList(), e);
+		}
+	}
+
 	private static ILaunch launch(String on, String mode, String terminal) throws CoreException {
 		ILaunchConfigurationWorkingCopy c = JopLaunchShortcut.configuration(project(), "", on).getWorkingCopy();
 		c.setAttribute(JopLaunch.TERMINAL, terminal);
@@ -446,25 +457,23 @@ public class JopProjectTest {
 		var preferences = org.eclipse.core.runtime.preferences.InstanceScope.INSTANCE.getNode("com.jopdesign.core");
 		String before = preferences.get(JopCommand.REPOSITORY, "");
 		preferences.put(JopCommand.REPOSITORY, other.toString());
-		var launches = DebugPlugin.getDefault().getLaunchManager();
-		java.util.function.Function<String, Boolean> said = what -> Arrays.stream(launches.getLaunches()).anyMatch(l -> output(l).contains(what));
 		try {
 			ILaunchConfigurationWorkingCopy c = JopLaunchShortcut.configuration(project(), "", JopLaunch.BOARD).getWorkingCopy();
 			// As the button does it: beside the window, which has to ask.
 			DebugUITools.launch(c.doSave(), ILaunchManager.RUN_MODE);
 			bot.waitUntil(org.eclipse.swtbot.swt.finder.waits.Conditions.shellIsActive("JOP FPGA Design"), 60000);
 			bot.button("Run on What the Board Has").click();
-			until("it runs as it is", 60, () -> said.apply("on what the board has"));
+			says("it runs as it is", "on what the board has");
 			DebugUITools.launch(c.doSave(), ILaunchManager.RUN_MODE);
 			bot.waitUntil(org.eclipse.swtbot.swt.finder.waits.Conditions.shellIsActive("JOP FPGA Design"), 60000);
 			bot.button("Build, Load and Run").click();
 			until("it is built", 60, () -> java.nio.file.Files.exists(other.resolve("built")));
-			until("and then the program runs", 60, () -> said.apply("on the board, with its design"));
+			says("and then the program runs", "on the board, with its design");
 			// By hand, from the project's menu.
 			bot.perspectiveById("com.jopdesign.ui.jopPerspective").activate();
 			var tree = bot.viewById("org.eclipse.jdt.ui.PackageExplorer").bot().tree();
 			tree.getTreeItem(NAME).select().contextMenu("JOP FPGA Design").menu("Load into the Board").click();
-			until("it is loaded", 60, () -> said.apply("loaded into the board"));
+			says("it is loaded", "loaded into the board");
 		} finally {
 			preferences.put(JopCommand.REPOSITORY, before);
 		}
