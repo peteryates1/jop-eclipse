@@ -314,16 +314,23 @@ public class JopProjectTest {
 	/** The project's JUnit tests, run on JOP from Run As, and in Eclipse's JUnit view. */
 	@Test
 	public void db_unitTests() throws Exception {
+		unitTests("in the Simulator", 90);
+		unitTests("in Hardware Simulation", 120);
+	}
+
+	/** One that is right and one that is wrong are told apart; their names are of this place, as the view may still show the last ones. */
+	private void unitTests(String on, int seconds) throws Exception {
+		String right = "right" + on.replace(" ", ""), wrong = "wrong" + on.replace(" ", "");
 		write(project().getFile("test/SumTest.java"), """
 			import static org.junit.jupiter.api.Assertions.*;
 
 			import org.junit.jupiter.api.Test;
 
 			class SumTest {
-				@Test void right() { assertEquals(3, 1 + 2); }
-				@Test void wrong() { assertEquals(4, 1 + 2); }
+				@Test void %s() { assertEquals(3, 1 + 2); }
+				@Test void %s() { assertEquals(4, 1 + 2); }
 			}
-			""");
+			""".formatted(right, wrong));
 		build();
 		assertEquals("the editor knows JUnit", "", problems());
 		bot.perspectiveById("com.jopdesign.ui.jopPerspective").activate();
@@ -333,31 +340,46 @@ public class JopProjectTest {
 		assertTrue("a program is no test", runAs(program).stream().noneMatch(e -> e.contains("JOP Unit Tests")));
 		var file = project.expandNode("test", "(default package)").getNode("SumTest.java");
 		var has = runAs(file);
-		for (String on : new String[] { "in the Simulator", "in Hardware Simulation", "on the Board" }) assertTrue("" + has, has.stream().anyMatch(e -> e.endsWith("JOP Unit Tests " + on)));
-		file.select().contextMenu("Run As").menu(has.stream().filter(e -> e.endsWith("JOP Unit Tests in the Simulator")).findFirst().get()).click();
-		// By its identity: its title has the results in it.
-		until("the JUnit view", 90, () -> bot.views().stream().anyMatch(v -> v.getViewReference().getId().equals("org.eclipse.jdt.junit.ResultView")));
+		for (String one : new String[] { "in the Simulator", "in Hardware Simulation", "on the Board" }) assertTrue("" + has, has.stream().anyMatch(e -> e.endsWith("JOP Unit Tests " + one)));
+		file.select().contextMenu("Run As").menu(has.stream().filter(e -> e.endsWith("JOP Unit Tests " + on)).findFirst().get()).click();
+		// A design that is not built is asked about, and built.
+		BooleanSupplier asked = () -> Arrays.stream(bot.shells()).anyMatch(s -> s.getText().equals("JOP FPGA Design"));
+		// The view by its identity: its title has the results in it.
+		BooleanSupplier there = () -> bot.views().stream().anyMatch(v -> v.getViewReference().getId().equals("org.eclipse.jdt.junit.ResultView"))
+			&& Arrays.stream(bot.viewById("org.eclipse.jdt.junit.ResultView").bot().tree().getAllItems()).anyMatch(t -> Arrays.stream(t.expand().getItems()).anyMatch(i -> i.getText().startsWith(wrong)));
+		if (on.equals("on the Board")) {
+			until("a question or the results", seconds, () -> asked.getAsBoolean() || there.getAsBoolean());
+			if (asked.getAsBoolean()) {
+				bot.shell("JOP FPGA Design").activate();
+				bot.button("Build, Load and Run").click();
+				until("the design built, and the results", 3600, there);
+			}
+		} else until("its results " + on, seconds, there);
+		// And it was there that they ran.
+		var all = DebugPlugin.getDefault().getLaunchManager().getLaunches();
+		String command = all[all.length - 1].getProcesses()[0].getLabel();
+		assertEquals(command, on.equals("in Hardware Simulation"), command.contains(" --model "));
+		assertEquals(command, on.equals("on the Board"), command.contains(" --board "));
 		var view = bot.viewById("org.eclipse.jdt.junit.ResultView");
-		until("its results", 30, () -> view.bot().tree().getAllItems().length == 1);
+		assertEquals(1, view.bot().tree().getAllItems().length);
 		var type = view.bot().tree().getAllItems()[0];
 		assertTrue(type.getText(), type.getText().startsWith("SumTest"));
-		type.expand();
-		until("both tests", 10, () -> type.getItems().length == 2);
-		assertTrue(type.getItems()[0].getText() + type.getItems()[1].getText(), type.getItems()[0].getText().startsWith("right") && type.getItems()[1].getText().startsWith("wrong"));
+		assertEquals(2, type.getItems().length);
+		assertTrue(type.getItems()[0].getText(), type.getItems()[0].getText().startsWith(right));
+		// What the view says of each: of the wrong one what JUnit says, and of the right one nothing.
+		type.getItems()[1].select();
+		until("why it fails", 10, () -> trace(view).contains("expected: <4> but was: <3>"));
+		type.getItems()[0].select();
+		until("the other one does not: " + trace(view), 10, () -> trace(view).isBlank());
 		// To the line of the failure, by a double click on the test.
 		type.getItems()[1].doubleClick();
 		until("its source", 20, () -> bot.activeEditor().getTitle().equals("SumTest.java"));
-		// The other one put right, and on the design itself.
-		var test = project().getFile("test/SumTest.java");
-		write(test, test.readString().replace("void wrong() { assertEquals(4", "void now() { assertEquals(3"));
-		build();
-		bot.viewById("org.eclipse.jdt.ui.PackageExplorer").show();
-		file.select().contextMenu("Run As").menu(has.stream().filter(e -> e.endsWith("JOP Unit Tests in Hardware Simulation")).findFirst().get()).click();
-		until("its results from there", 120, () -> {
-			var all = view.bot().tree().getAllItems();
-			return all.length == 1 && Arrays.stream(all[0].expand().getItems()).anyMatch(i -> i.getText().startsWith("now"));
-		});
-		assertEquals("neither fails", 2, view.bot().tree().getAllItems()[0].getItems().length);
+	}
+
+	/** What the JUnit view shows below its tests, of the one that is selected. */
+	private static String trace(org.eclipse.swtbot.eclipse.finder.widgets.SWTBotView view) {
+		var table = view.bot().table();
+		return java.util.stream.IntStream.range(0, table.rowCount()).mapToObj(i -> table.getTableItem(i).getText()).collect(Collectors.joining("\n"));
 	}
 
 	/** Halted at line 4, before the loop, and with Run > Run to Line on to line 8, after it. */
@@ -818,19 +840,31 @@ public class JopProjectTest {
 	}
 
 	/**
-	 * $JOP_BOARD is the lines of jop.toml for a board that holds its design, separated by
-	 * semicolons: preset = "xc7k325tDdr3"; switches = ["debug=PICO_UART0"]; port = "/dev/..."; ...
+	 * $JOP_BOARD is the lines of jop.toml for a board that is there, separated by semicolons:
+	 * preset = "xc7k325tDdr3"; switches = ["debug=PICO_UART0"]; port = "/dev/..."; ...
+	 * With more than one such programmer, `jop load --programmer` has to have been told once. What the board
+	 * has not got is built first, by the unit tests.
 	 */
-	@Test
-	public void j_runsAndDebugsOnTheBoard() throws Exception {
+	private static void onTheBoard() throws Exception {
 		assumeTrue("no board: $JOP_BOARD", System.getenv("JOP_BOARD") != null);
 		String lines = System.getenv("JOP_BOARD").replaceAll(";\\s*", "\n") + "\nmain = \"src/Hello.java\"\n";
 		JopNature.toml(project()).setContents(new ByteArrayInputStream(lines.getBytes(StandardCharsets.UTF_8)), true, true, null);
 		build();
 		assertEquals("", problems());
+	}
+
+	@Test
+	public void ia_unitTestsOnTheBoard() throws Exception {
+		onTheBoard();
+		unitTests("on the Board", 180);
+	}
+
+	@Test
+	public void j_runsAndDebugsOnTheBoard() throws Exception {
+		onTheBoard();
 		ILaunch l = launch(JopLaunch.BOARD, ILaunchManager.RUN_MODE, "");
 		until("the program's end", 120, l::isTerminated);
 		until("its output in the console", 10, () -> output(l).contains(SAYS));
-		debugs(JopLaunch.BOARD);
+		if (System.getenv("JOP_BOARD").contains("debug=")) debugs(JopLaunch.BOARD);
 	}
 }
