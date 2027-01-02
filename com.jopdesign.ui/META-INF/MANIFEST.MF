@@ -22,6 +22,8 @@ Require-Bundle: org.eclipse.core.runtime,
  org.eclipse.core.expressions,
  org.eclipse.debug.core,
  org.eclipse.debug.ui,
+ org.eclipse.egit.core;resolution:=optional,
+ org.eclipse.jgit;resolution:=optional,
  com.jopdesign.core,
  com.jopdesign.microcode
 Bundle-RequiredExecutionEnvironment: JavaSE-21

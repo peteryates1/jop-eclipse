@@ -153,4 +153,45 @@ public class UpdatesTest {
 		assertEquals("two", Files.readString(copy.resolve("news")));
 		page.button("Cancel").click();
 	}
+
+	/** The Git plugin's view, if that plugin is there: from it the copy is pulled like any other. Who takes it out is not given it again. */
+	@Test
+	public void theGitPluginShowsIt() throws Exception {
+		var git = org.eclipse.egit.core.RepositoryUtil.INSTANCE;
+		String it = copy.resolve(".git").toString();
+		assertFalse(git.getConfiguredRepositories().contains(it));
+		look();
+		assertTrue("" + git.getConfiguredRepositories(), git.getConfiguredRepositories().contains(it));
+		PlatformUI.getWorkbench().getDisplay().syncExec(() -> {
+			try {
+				PlatformUI.getWorkbench().getWorkbenchWindows()[0].getActivePage().showView("org.eclipse.egit.ui.RepositoriesView");
+			} catch (org.eclipse.ui.PartInitException e) {
+				throw new IllegalStateException(e);
+			}
+		});
+		var tree = bot.viewById("org.eclipse.egit.ui.RepositoriesView").bot().tree();
+		for (long end = System.nanoTime() + 20_000_000_000L; java.util.Arrays.stream(tree.getAllItems()).noneMatch(i -> i.getText().contains("jop-spinalhdl")); Thread.sleep(100)) assertTrue("its view shows it", System.nanoTime() < end);
+		commits("two");
+		var row = java.util.Arrays.stream(tree.getAllItems()).filter(i -> i.getText().contains("jop-spinalhdl")).findFirst().get();
+		row.select().contextMenu("Pull").click();
+		for (long end = System.nanoTime() + 30_000_000_000L; !Files.readString(copy.resolve("news")).equals("two"); Thread.sleep(100)) assertTrue("it is pulled from there", System.nanoTime() < end);
+		git.removeDir(copy.resolve(".git").toFile());
+		look();
+		assertFalse("taken out by somebody, and put in again", git.getConfiguredRepositories().contains(it));
+	}
+
+	/** After an update the design is made, for a minute or more: whoever waits is told that, and not only of the update. */
+	@Test
+	public void whatItWaitsForIsSaid() throws Exception {
+		Files.writeString(copy.resolve("jop"), "#!/bin/sh\necho 'a line of a tool'\necho 'jop: making the platform of one, which has changed; about a minute'\nsleep 2\n");
+		List<String> said = new ArrayList<>();
+		project.build(org.eclipse.core.resources.IncrementalProjectBuilder.FULL_BUILD, new org.eclipse.core.runtime.NullProgressMonitor() {
+			@Override
+			public void subTask(String what) {
+				said.add(what);
+			}
+		});
+		assertTrue("" + said, said.stream().anyMatch(t -> t.contains("making the platform of one, which has changed; about a minute")));
+		assertTrue("" + said, said.stream().noneMatch(t -> t.contains("a line of a tool")));
+	}
 }

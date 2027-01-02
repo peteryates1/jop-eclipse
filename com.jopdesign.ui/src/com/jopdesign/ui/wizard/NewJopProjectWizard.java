@@ -31,6 +31,7 @@ import com.jopdesign.core.project.JopCommand;
 import com.jopdesign.core.project.JopLibrary;
 import com.jopdesign.core.project.JopNature;
 import com.jopdesign.core.project.JopToml;
+import com.jopdesign.ui.project.GitView;
 import com.jopdesign.ui.project.NewJopProjectPage;
 
 /** File > New > JOP Project: a Java project with JOP's library, a jop.toml and a program to begin with. */
@@ -134,6 +135,7 @@ public class NewJopProjectWizard extends Wizard implements INewWizard {
 		IJavaProject p = JavaCore.create(project);
 		p.setRawClasspath(new IClasspathEntry[] { JavaCore.newSourceEntry(src.getFullPath()), JavaCore.newSourceEntry(tests.getFullPath()), JavaCore.newContainerEntry(JopLibrary.PATH) },
 			project.getFullPath().append("bin"), monitor);
+		GitView.show(project);
 	}
 
 	private static void write(IFile file, String text) throws CoreException {

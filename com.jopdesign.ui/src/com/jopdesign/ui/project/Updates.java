@@ -41,8 +41,10 @@ public class Updates extends AbstractHandler implements IStartup {
 	/** In a while, when Eclipse has started, and without a word if there is no network. */
 	public static Job look(long in) {
 		Job j = Job.create("Looking for a newer jop-spinalhdl", m -> {
+			IProject[] all = ResourcesPlugin.getWorkspace().getRoot().getProjects();
+			for (IProject p : all) GitView.show(p);
 			if (!JopCopy.looks()) return;
-			for (IProject p : ResourcesPlugin.getWorkspace().getRoot().getProjects()) {
+			for (IProject p : all) {
 				Path copy = JopCopy.of(p);
 				if (copy == null || !JopCopy.due(copy)) continue;
 				try {
@@ -90,7 +92,10 @@ public class Updates extends AbstractHandler implements IStartup {
 				try {
 					Path copy = JopCopy.of(project);
 					if (copy == null) return Status.OK_STATUS;
+					monitor.beginTask(getName(), IProgressMonitor.UNKNOWN);
+					monitor.subTask("Getting what is new");
 					JopCopy.update(copy, monitor);
+					setName("Making " + project.getName() + " with the new jop-spinalhdl");
 					project.build(IncrementalProjectBuilder.FULL_BUILD, monitor);
 					return Status.OK_STATUS;
 				} catch (CoreException e) {

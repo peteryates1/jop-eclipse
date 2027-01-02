@@ -118,7 +118,10 @@ public final class JopCommand {
 			try {
 				Process p = new ProcessBuilder(line).directory(folder).redirectErrorStream(true)
 					.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null"))).redirectOutput(said.toFile()).start();
+				String now = null;
 				while (!p.waitFor(100, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+					String last = monitor == null ? null : doing(said);
+					if (last != null && !last.equals(now)) monitor.subTask(now = last);
 					if (monitor != null && monitor.isCanceled()) {
 						p.descendants().forEach(ProcessHandle::destroy);
 						p.destroy();
@@ -137,6 +140,11 @@ public final class JopCommand {
 		} catch (InterruptedException e) {
 			throw new org.eclipse.core.runtime.OperationCanceledException();
 		}
+	}
+
+	/** What jop has said last of what it does, as "making the platform of ...; about a minute"; or null. Not its tools' lines. */
+	private static String doing(Path said) throws IOException {
+		return Files.readString(said, StandardCharsets.ISO_8859_1).lines().filter(l -> l.startsWith("jop: ")).reduce((a, b) -> b).map(l -> l.substring(5)).orElse(null);
 	}
 
 	public static CoreException failure(String what, Throwable why) {
